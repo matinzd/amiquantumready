@@ -225,7 +225,7 @@ async function run() {
   try {
     const scan = await scanGitHubUser(q);
     const { rows, unreadable } = await collectKeys(scan);
-    const report = buildReport(rows.map((r) => r.key));
+    const report = buildReport(rows.map((r) => r.key), unreadable);
     document.getElementById("state-report")!.replaceChildren(renderReport(scan, rows, unreadable, report));
     show("report");
   } catch (e) {

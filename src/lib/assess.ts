@@ -89,7 +89,8 @@ export function assessKey(key: ParsedKey): KeyAssessment {
 
 const worst = (a: Severity, b: Severity) => (SEVERITY_ORDER.indexOf(a) <= SEVERITY_ORDER.indexOf(b) ? a : b);
 
-export function buildReport(keys: ParsedKey[]): Report {
+/** `unreadable` is the number of keys GitHub listed that could not be parsed. */
+export function buildReport(keys: ParsedKey[], unreadable = 0): Report {
   const assessed = keys.map((k) => ({ key: k, ...assessKey(k) }));
   const algorithms: Record<string, number> = {};
   for (const a of assessed) algorithms[a.algorithm] = (algorithms[a.algorithm] ?? 0) + 1;
@@ -106,6 +107,17 @@ export function buildReport(keys: ParsedKey[]): Report {
 
   const findings: Finding[] = [];
   const recommendations: string[] = [];
+
+  if (keys.length === 0 && unreadable > 0) {
+    findings.push({
+      severity: "info",
+      title: "Keys found, but they could not be read",
+      detail:
+        "GitHub lists public SSH keys for this account, but none of them could be parsed, so we could not assess them. Check them manually with `ssh-keygen -lf`.",
+      count: unreadable,
+    });
+    return { overall: "info", keyCount: 0, algorithms, findings, recommendations };
+  }
 
   if (keys.length === 0) {
     findings.push({
@@ -143,7 +155,7 @@ export function buildReport(keys: ParsedKey[]): Report {
     );
   }
 
-  findings.push({
+  if (quantum > 0) findings.push({
     severity: "moderate",
     title: "Keys that a future quantum computer could break",
     detail:

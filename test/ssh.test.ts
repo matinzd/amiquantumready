@@ -100,6 +100,19 @@ describe("assessment", () => {
     expect(r.algorithms).toEqual({ "RSA 1024-bit": 1, Ed25519: 2 });
   });
 
+  it("does not claim quantum-vulnerable keys when only unknown types exist", () => {
+    const r = buildReport([parseSshPublicKey(keyLine("ssh-mldsa65", new Uint8Array(10)))]);
+    expect(r.overall).toBe("info");
+    expect(r.findings.some((f) => f.severity === "moderate")).toBe(false);
+  });
+
+  it("reports unreadable keys instead of 'no keys'", () => {
+    const r = buildReport([], 2);
+    expect(r.overall).toBe("info");
+    expect(r.findings[0].title).toMatch(/could not be read/);
+    expect(r.findings.some((f) => f.title === "No public SSH keys found")).toBe(false);
+  });
+
   it("flags RSA below GitHub's 3072-bit minimum", () => {
     const r = buildReport([p("rsa-2048.pub")]);
     expect(r.findings.some((f) => f.title.includes("2048 and 3071"))).toBe(true);
