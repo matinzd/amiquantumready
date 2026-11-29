@@ -50,7 +50,7 @@ async function get<T>(path: string): Promise<T> {
   if ((res.status === 403 || res.status === 429) && res.headers.get("x-ratelimit-remaining") === "0") {
     const reset = Number(res.headers.get("x-ratelimit-reset"));
     const when = reset ? ` Try again after ${new Date(reset * 1000).toLocaleTimeString()}.` : "";
-    throw new ScanError("rate-limit", `GitHub allows 60 lookups per hour from your network, and that limit is used up.${when}`);
+    throw new ScanError("rate-limit", `GitHub allows 60 requests per hour from your network, and that limit is used up. Each check uses 3 requests.${when}`);
   }
   throw new ScanError("api", `GitHub returned an error (HTTP ${res.status}). Try again later.`);
 }
