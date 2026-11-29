@@ -1,43 +1,79 @@
-# Astro Starter Kit: Minimal
+# Am I Quantum Ready?
+
+Check if your digital footprint is ready for quantum computers.
+
+The site reads public data about your online accounts, identifies the cryptographic algorithms in use, and tells you which ones a future quantum computer could break. The first working check is **GitHub**: it reads the public SSH keys of any GitHub user.
+
+Live site (planned): https://amiquantumready.org
+
+## Principles
+
+- No accounts, no OAuth, no database, no analytics.
+- Scans run in the visitor's browser against public APIs. No server sees or stores results.
+- Only real data. If a scan fails, no report is shown.
+- "Quantum-vulnerable" is never presented as "broken", and no account is ever called quantum-safe.
+
+## How keys are rated
+
+| Rating | Meaning | Examples |
+| --- | --- | --- |
+| High | Weak against attacks that exist today | DSA, RSA below 2048 bits |
+| Moderate | Not broken today; a large future quantum computer could break it | RSA 2048+, ECDSA, Ed25519 (including security keys) |
+| Informational | Context, no action needed now | Unknown key types, hardware keys, post-quantum key exchange note |
+| No findings | Nothing to assess | Account has no public SSH keys |
+
+RSA keys from 2048 to 3071 bits get an extra note because GitHub requires at least 3072 bits for new RSA keys (since October 14, 2026).
+
+## Development
+
+Requires Node.js 22.23.4 or later.
 
 ```sh
-npm create astro@latest -- --template minimal
+npm install
+npm run dev     # http://localhost:4321
+npm test        # unit tests (parser, assessor, username validation)
+npm run check   # type check
+npm run build   # static site in dist/
 ```
 
-> 🧑‍🚀 **Seasoned astronaut?** Delete this file. Have fun!
+## Project layout
 
-## 🚀 Project Structure
-
-Inside of your Astro project, you'll see the following folders and files:
-
-```text
-/
-├── public/
-├── src/
-│   └── pages/
-│       └── index.astro
-└── package.json
+```
+src/
+  config/site.ts        Name, tagline, description, domain
+  data/services.ts      Service registry (cards, search picker, placeholder pages)
+  data/awareness.ts     Dated rumor notice and CIRG info. Update these here.
+  lib/ssh/parse.ts      OpenSSH public key parser and SHA-256 fingerprint
+  lib/assess.ts         Severity rules, findings and recommendations (pure)
+  lib/github.ts         GitHub REST API client with typed errors
+  scripts/github-report.ts  Renders the report in the browser
+  pages/check/github.astro  GitHub check
+  pages/check/[service].astro  "Coming soon" page for every other service
+test/                   Vitest tests with ssh-keygen fixtures
+design/                 Icon options and the source for public/og-image.png
 ```
 
-Astro looks for `.astro` or `.md` files in the `src/pages/` directory. Each page is exposed as a route based on its file name.
+## Adding a service
 
-There's nothing special about `src/components/`, but that's where we like to put any Astro/React/Vue/Svelte/Preact components.
+1. Add an entry to `src/data/services.ts` with `status: "coming-soon"`. A card, a search option and a placeholder page appear automatically.
+2. When the check works, add `src/pages/check/<id>.astro` and set `status: "available"`.
 
-Any static assets, like images, can be placed in the `public/` directory.
+## Renaming or moving the site
 
-## 🧞 Commands
+The name and domain appear in several places:
 
-All commands are run from the root of the project, from a terminal:
+- `src/config/site.ts`
+- `astro.config.mjs` (`site`)
+- `public/robots.txt` (sitemap URL)
+- `public/site.webmanifest`
+- `design/og-image.html` (then re-render `public/og-image.png` at 1200x630)
 
-| Command                   | Action                                           |
-| :------------------------ | :----------------------------------------------- |
-| `npm install`             | Installs dependencies                            |
-| `npm run dev`             | Starts local dev server at `localhost:4321`      |
-| `npm run build`           | Build your production site to `./dist/`          |
-| `npm run preview`         | Preview your build locally, before deploying     |
-| `npm run astro ...`       | Run CLI commands like `astro add`, `astro check` |
-| `npm run astro -- --help` | Get help using the Astro CLI                     |
+## After deploying
 
-## 👀 Want to learn more?
+- Register the domain and point it at the host (any static host works; output is `dist/`).
+- Submit `https://amiquantumready.org/sitemap-index.xml` in Google Search Console and Bing Webmaster Tools.
+- Check the link preview with a social card validator.
 
-Feel free to check [our documentation](https://docs.astro.build) or jump into our [Discord server](https://astro.build/chat).
+## Stay informed
+
+Follow the [Cryptography Incident Review Group (CIRG)](https://cirg.org/) for verified news on cryptanalysis.
