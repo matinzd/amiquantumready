@@ -199,7 +199,7 @@ export function buildReport(keys: ParsedKey[], unreadable = 0): Report {
     severity: "info",
     title: "Post-quantum SSH keys are not available on GitHub yet",
     detail:
-      "GitHub does not accept any post-quantum SSH key type yet, so every key it can show is quantum-vulnerable. GitHub already protects the SSH connection itself with post-quantum hybrid key exchange (`sntrup761x25519-sha512` and `mlkem768x25519-sha256`) on github.com.",
+      "As of November 2026, GitHub does not accept any post-quantum SSH key type, so every key it can show is quantum-vulnerable. GitHub already protects the SSH connection itself with post-quantum hybrid key exchange (`sntrup761x25519-sha512` and `mlkem768x25519-sha256`) on github.com.",
     count: 0,
   });
 
