@@ -1,0 +1,34 @@
+{
+  "ecdsa-256.pub": {
+    "bits": 256,
+    "fingerprint": "SHA256:+CnVVPazCfsyrsgge/hW/11Ifa5e+HbqkXkQKNllMoQ"
+  },
+  "ecdsa-384.pub": {
+    "bits": 384,
+    "fingerprint": "SHA256:rJBM7tbr6l2FQ2sIvF1lEn584aHOcad6gBnihG0djEI"
+  },
+  "ecdsa-521.pub": {
+    "bits": 521,
+    "fingerprint": "SHA256:ptpgpLt+MIsZLA0Yb3BtOBNVJ97dWT6KMIWIWX7m644"
+  },
+  "ed25519-256.pub": {
+    "bits": 256,
+    "fingerprint": "SHA256:/pKlHh5XYvAeOEZ5OVkKwl9X7GbOOyqcOqHbsPM78cs"
+  },
+  "rsa-1024.pub": {
+    "bits": 1024,
+    "fingerprint": "SHA256:eBvGafuRZkKyojnBjI+kRhvSiFdyIrs2plluTVfVarg"
+  },
+  "rsa-2048.pub": {
+    "bits": 2048,
+    "fingerprint": "SHA256:/i3AzMhzVV/i3kaMgBbLzXSEq6mleM+sGd5khBtIhBM"
+  },
+  "rsa-3072.pub": {
+    "bits": 3072,
+    "fingerprint": "SHA256:yMT8FZcrfnKpfTXwA1y6w2rW+K3ZQA29W3oSdu2tCvQ"
+  },
+  "rsa-4096.pub": {
+    "bits": 4096,
+    "fingerprint": "SHA256:7wssPsqS6OpXAhyOeg9kVg3okjEAWih7BFiqWnphc94"
+  }
+}

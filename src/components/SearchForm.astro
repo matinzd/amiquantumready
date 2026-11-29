@@ -1,0 +1,60 @@
+---
+// Universal search box. The service picker lists every service in the
+// registry; only available ones can be selected.
+import { SERVICES, type Service } from "../data/services";
+interface Props {
+  service?: Service;
+  value?: string;
+}
+const { service = SERVICES[0], value = "" } = Astro.props;
+---
+
+<form data-search class="mx-auto flex w-full max-w-2xl flex-col gap-2 rounded-xl bg-white p-2 shadow-xl sm:flex-row" novalidate>
+  <label class="sr-only" for="search-service">Service</label>
+  <select
+    id="search-service"
+    name="service"
+    class="rounded-lg border border-slate-200 bg-slate-50 px-3 py-3 text-sm font-medium text-slate-800 sm:w-44"
+  >
+    {
+      SERVICES.map((s) => (
+        <option value={s.id} disabled={s.status !== "available"} selected={s.id === service.id}>
+          {s.name}
+          {s.status !== "available" ? " (soon)" : ""}
+        </option>
+      ))
+    }
+  </select>
+  <label class="sr-only" for="search-input">{service.inputLabel}</label>
+  <input
+    id="search-input"
+    name="q"
+    value={value}
+    required
+    autocomplete="off"
+    autocapitalize="off"
+    spellcheck="false"
+    placeholder={`${service.inputLabel}, e.g. ${service.placeholder}`}
+    class="min-w-0 flex-1 rounded-lg px-3 py-3 font-mono text-base text-slate-900 outline-none placeholder:font-sans placeholder:text-slate-400 focus:ring-2 focus:ring-accent"
+  />
+  <button
+    type="submit"
+    class="rounded-lg bg-accent-strong px-6 py-3 font-semibold text-white transition hover:bg-cyan-700 focus:outline-none focus:ring-2 focus:ring-accent focus:ring-offset-2"
+  >
+    Check
+  </button>
+</form>
+
+<script>
+  // Navigate to /check/<service>/?q=<value>. Plain GET navigation, nothing is sent anywhere else.
+  for (const form of document.querySelectorAll<HTMLFormElement>("form[data-search]")) {
+    form.addEventListener("submit", (e) => {
+      e.preventDefault();
+      const data = new FormData(form);
+      const q = String(data.get("q") ?? "").trim().replace(/^@/, "");
+      const input = form.querySelector<HTMLInputElement>("input[name=q]")!;
+      if (!q) return input.focus();
+      location.href = `/check/${data.get("service")}/?q=${encodeURIComponent(q)}`;
+    });
+  }
+</script>

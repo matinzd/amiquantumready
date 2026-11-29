@@ -1,0 +1,100 @@
+---
+import "../styles/global.css";
+import { SITE } from "../config/site";
+import { CIRG } from "../data/awareness";
+import Logo from "../components/Logo.astro";
+
+interface Props {
+  title?: string;
+  description?: string;
+  /** Keep thin pages (placeholders, 404) out of search results. */
+  noindex?: boolean;
+  /** Structured data (schema.org) for this page. */
+  jsonLd?: Record<string, unknown>;
+}
+const { title, description = SITE.description, noindex = false, jsonLd } = Astro.props;
+const ogImage = new URL("/og-image.png", Astro.site);
+const canonical = new URL(Astro.url.pathname, Astro.site);
+const fullTitle = title ? `${title} · ${SITE.name}` : `${SITE.name} · Free post-quantum readiness check`;
+---
+
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <meta name="description" content={description} />
+    <link rel="icon" type="image/svg+xml" href="/favicon.svg" />
+    <link rel="apple-touch-icon" href="/apple-touch-icon.png" />
+    <link rel="preconnect" href="https://fonts.googleapis.com" />
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+    <link
+      href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&family=JetBrains+Mono:wght@400;500&display=swap"
+      rel="stylesheet"
+    />
+    <link rel="canonical" href={canonical} />
+    <meta property="og:type" content="website" />
+    <meta property="og:site_name" content={SITE.name} />
+    <meta property="og:title" content={fullTitle} />
+    <meta property="og:description" content={description} />
+    <meta property="og:url" content={canonical} />
+    <meta property="og:image" content={ogImage} />
+    <meta property="og:image:width" content="1200" />
+    <meta property="og:image:height" content="630" />
+    <meta property="og:image:alt" content={`${SITE.name} ${SITE.tagline}`} />
+    <meta property="og:locale" content="en_US" />
+    <meta name="twitter:card" content="summary_large_image" />
+    <meta name="twitter:title" content={fullTitle} />
+    <meta name="twitter:description" content={description} />
+    <meta name="twitter:image" content={ogImage} />
+    <meta name="theme-color" content="#0b1220" />
+    <link rel="manifest" href="/site.webmanifest" />
+    <link rel="sitemap" href="/sitemap-index.xml" />
+    {noindex && <meta name="robots" content="noindex, follow" />}
+    {jsonLd && <script type="application/ld+json" set:html={JSON.stringify(jsonLd).replace(/</g, "\\u003c")} />}
+    <title>{fullTitle}</title>
+  </head>
+  <body class="flex min-h-screen flex-col font-sans antialiased">
+    <header class="bg-ink text-white">
+      <nav class="mx-auto flex max-w-6xl items-center justify-between gap-4 px-4 py-4 sm:px-6">
+        <a href="/" class="flex shrink-0 items-center gap-2 text-lg font-bold tracking-tight">
+          <Logo size={32} class="rounded-lg ring-1 ring-white/15" />
+          {SITE.name}
+        </a>
+        <ul class="flex items-center gap-5 text-sm text-slate-300">
+          <li><a href="/#services" class="hover:text-white">Services</a></li>
+          <li class="hidden sm:block"><a href="/#quantum" class="hover:text-white">Why it matters</a></li>
+          <li class="hidden sm:block"><a href="/#stay-informed" class="hover:text-white">Stay informed</a></li>
+        </ul>
+      </nav>
+    </header>
+
+    <main class="flex-1">
+      <slot />
+    </main>
+
+    <footer class="border-t border-slate-200 bg-white">
+      <div class="mx-auto grid max-w-6xl gap-6 px-4 py-10 text-sm text-slate-600 sm:grid-cols-3 sm:px-6">
+        <div>
+          <p class="font-semibold text-slate-900">{SITE.name}</p>
+          <p class="mt-1">{SITE.tagline}</p>
+          <p class="mt-1 font-mono text-xs text-slate-500">{SITE.domain}</p>
+        </div>
+        <div>
+          <p class="font-semibold text-slate-900">Privacy</p>
+          <p class="mt-1">
+            No accounts, no tracking, no database. Scans run in your browser against public data, and nothing is
+            stored.
+          </p>
+        </div>
+        <div>
+          <p class="font-semibold text-slate-900">Stay informed</p>
+          <p class="mt-1">
+            Follow the <a href={CIRG.url} class="font-medium text-accent-strong underline" rel="noopener">{CIRG.name}</a> for
+            verified news on cryptanalysis.
+          </p>
+        </div>
+      </div>
+    </footer>
+  </body>
+</html>

@@ -1,0 +1,126 @@
+---
+import Layout from "../layouts/Layout.astro";
+import SearchForm from "../components/SearchForm.astro";
+import ServiceCard from "../components/ServiceCard.astro";
+import RumorNotice from "../components/RumorNotice.astro";
+import { SITE } from "../config/site";
+import { SERVICES } from "../data/services";
+import { CIRG } from "../data/awareness";
+
+const jsonLd = {
+  "@context": "https://schema.org",
+  "@graph": [
+    { "@type": "WebSite", "@id": `${SITE.url}/#website`, name: SITE.name, url: `${SITE.url}/`, description: SITE.description, inLanguage: "en" },
+    {
+      "@type": "WebApplication",
+      name: SITE.name,
+      url: `${SITE.url}/`,
+      description: SITE.description,
+      applicationCategory: "SecurityApplication",
+      operatingSystem: "Any (web browser)",
+      isAccessibleForFree: true,
+      offers: { "@type": "Offer", price: "0", priceCurrency: "USD" },
+      featureList: [
+        "Check public GitHub SSH keys for quantum-vulnerable algorithms",
+        "Detect RSA, ECDSA, Ed25519 and DSA keys and RSA key sizes",
+        "Severity ratings and recommendations",
+      ],
+    },
+  ],
+};
+
+const severities = [
+  { label: "High", color: "bg-sev-high", text: "Weak against attacks that exist today. Act now." },
+  { label: "Moderate", color: "bg-sev-moderate", text: "Not broken today, but a future quantum computer could break it." },
+  { label: "Informational", color: "bg-sev-info", text: "Useful context. No action needed now." },
+  { label: "No findings", color: "bg-sev-none", text: "Nothing to assess in the data we can see." },
+];
+---
+
+<Layout jsonLd={jsonLd}>
+  <section class="bg-ink pb-20 pt-14 text-white sm:pt-20">
+    <div class="mx-auto max-w-6xl px-4 text-center sm:px-6">
+      <p class="font-mono text-sm tracking-widest text-accent uppercase">Quantum readiness check</p>
+      <h1 class="mx-auto mt-4 max-w-3xl text-4xl font-extrabold tracking-tight sm:text-6xl">{SITE.name}</h1>
+      <p class="mx-auto mt-4 max-w-2xl text-xl font-medium text-white">{SITE.tagline}</p>
+      <p class="mx-auto mt-5 max-w-2xl text-lg text-slate-300">
+        We find the cryptography in your online services that a future quantum computer could break, and tell you
+        what to do about it.
+      </p>
+      <div class="mt-10">
+        <SearchForm />
+      </div>
+      <p class="mt-4 text-sm text-slate-400">Uses public data only. No sign-in. Nothing is stored.</p>
+    </div>
+  </section>
+
+  <div class="mx-auto -mt-8 max-w-4xl px-4 sm:px-6">
+    <RumorNotice />
+  </div>
+
+  <section id="services" class="mx-auto max-w-6xl scroll-mt-6 px-4 py-16 sm:px-6">
+    <h2 class="text-2xl font-bold tracking-tight">Choose what to check</h2>
+    <p class="mt-2 text-slate-600">Start with GitHub. More services are on the way.</p>
+    <div class="mt-8 grid gap-4 sm:grid-cols-2 lg:grid-cols-3">
+      {SERVICES.map((s) => <ServiceCard service={s} />)}
+    </div>
+  </section>
+
+  <section id="quantum" class="scroll-mt-6 border-y border-slate-200 bg-white">
+    <div class="mx-auto grid max-w-6xl gap-10 px-4 py-16 sm:px-6 lg:grid-cols-2">
+      <div>
+        <h2 class="text-2xl font-bold tracking-tight">Quantum-vulnerable does not mean broken</h2>
+        <div class="mt-4 space-y-4 leading-relaxed text-slate-700">
+          <p>
+            Most of today's public-key cryptography (RSA, ECDSA, Ed25519, Diffie-Hellman) relies on math problems that
+            normal computers cannot solve in practice. A large enough quantum computer running <em>Shor's algorithm</em>{" "}
+            could solve them.
+          </p>
+          <p>
+            No such quantum computer exists today. When we call a key <strong>quantum-vulnerable</strong>, it
+            means the key could be broken in the future, not that it is broken now.
+          </p>
+          <p>
+            It still matters today. Public keys are public, and anything you encrypt now could be recorded and decrypted
+            later. Moving to post-quantum cryptography takes years, so it helps to know where you depend on these
+            algorithms.
+          </p>
+        </div>
+      </div>
+      <div>
+        <h3 class="font-semibold">How we rate findings</h3>
+        <ul class="mt-4 space-y-3">
+          {
+            severities.map((s) => (
+              <li class="flex gap-3 rounded-lg border border-slate-200 p-4">
+                <span class:list={["mt-1 size-3 shrink-0 rounded-full", s.color]} />
+                <div>
+                  <p class="font-semibold">{s.label}</p>
+                  <p class="text-sm text-slate-600">{s.text}</p>
+                </div>
+              </li>
+            ))
+          }
+        </ul>
+        <p class="mt-4 text-sm text-slate-500">
+          A scan only sees a small part of your footprint. We never call an account quantum-safe.
+        </p>
+      </div>
+    </div>
+  </section>
+
+  <section id="stay-informed" class="mx-auto max-w-6xl scroll-mt-6 px-4 py-16 sm:px-6">
+    <div class="rounded-2xl bg-ink-soft p-8 text-white sm:p-10">
+      <p class="font-mono text-sm tracking-widest text-accent uppercase">Stay informed</p>
+      <h2 class="mt-3 text-2xl font-bold">{CIRG.name}</h2>
+      <p class="mt-3 max-w-3xl text-slate-300">“{CIRG.description}”</p>
+      <p class="mt-3 max-w-3xl text-sm text-slate-400">{CIRG.status}</p>
+      <a
+        href={CIRG.url}
+        rel="noopener"
+        class="mt-6 inline-block rounded-lg bg-accent px-5 py-2.5 font-semibold text-ink transition hover:bg-cyan-300"
+        >Visit cirg.org →</a
+      >
+    </div>
+  </section>
+</Layout>

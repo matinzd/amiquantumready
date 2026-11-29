@@ -1,0 +1,115 @@
+import { readFileSync, readdirSync } from "node:fs";
+import { join } from "node:path";
+import { describe, expect, it } from "vitest";
+import { buildReport, assessKey } from "../src/lib/assess";
+import { isValidUsername } from "../src/lib/github";
+import { bitLength, fingerprint, parseSshPublicKey } from "../src/lib/ssh/parse";
+
+const dir = join(import.meta.dirname, "fixtures");
+const expected: Record<string, { bits: number; fingerprint: string }> = JSON.parse(
+  readFileSync(join(dir, "expected.json"), "utf8"),
+);
+const fixture = (name: string) => readFileSync(join(dir, name), "utf8");
+
+// Builds an SSH wire-format key line from string/byte fields, for types
+// that ssh-keygen can no longer generate (DSA) or needs hardware for (sk-*).
+function keyLine(...fields: (string | Uint8Array)[]): string {
+  const parts = fields.map((f) => (typeof f === "string" ? new TextEncoder().encode(f) : f));
+  const out: number[] = [];
+  for (const p of parts) out.push((p.length >>> 24) & 255, (p.length >>> 16) & 255, (p.length >>> 8) & 255, p.length & 255, ...p);
+  return `${fields[0]} ${btoa(String.fromCharCode(...out))}`;
+}
+const mpint = (bits: number) => new Uint8Array([0, ...new Uint8Array(bits / 8).fill(0xff)]);
+
+describe("parseSshPublicKey with ssh-keygen fixtures", () => {
+  const files = readdirSync(dir).filter((f) => f.endsWith(".pub"));
+  it.each(files)("%s matches ssh-keygen -lf", async (file) => {
+    const key = parseSshPublicKey(fixture(file));
+    expect(key.bits).toBe(expected[file].bits);
+    expect(await fingerprint(key.blob)).toBe(expected[file].fingerprint);
+  });
+
+  it("identifies families and curves", () => {
+    expect(parseSshPublicKey(fixture("rsa-2048.pub")).family).toBe("rsa");
+    expect(parseSshPublicKey(fixture("ed25519-256.pub")).family).toBe("ed25519");
+    const ec = parseSshPublicKey(fixture("ecdsa-384.pub"));
+    expect([ec.family, ec.curve]).toEqual(["ecdsa", "nistp384"]);
+  });
+});
+
+describe("parseSshPublicKey with synthetic keys", () => {
+  it("parses DSA", () => {
+    const k = parseSshPublicKey(keyLine("ssh-dss", mpint(1024), mpint(160), mpint(1024), mpint(1024)));
+    expect([k.family, k.bits]).toEqual(["dsa", 1024]);
+  });
+
+  it("parses hardware-backed keys", () => {
+    const ed = parseSshPublicKey(keyLine("sk-ssh-ed25519@openssh.com", new Uint8Array(32), "ssh:"));
+    expect([ed.family, ed.hardwareBacked]).toEqual(["ed25519", true]);
+    const ec = parseSshPublicKey(keyLine("sk-ecdsa-sha2-nistp256@openssh.com", "nistp256", new Uint8Array(65), "ssh:"));
+    expect([ec.family, ec.bits, ec.hardwareBacked]).toEqual(["ecdsa", 256, true]);
+  });
+
+  it("keeps unknown types without crashing", () => {
+    const k = parseSshPublicKey(keyLine("ssh-mldsa65", new Uint8Array(10)));
+    expect(k.family).toBe("unknown");
+  });
+
+  it("rejects malformed input", () => {
+    expect(() => parseSshPublicKey("garbage")).toThrow();
+    expect(() => parseSshPublicKey("ssh-rsa !!!notbase64")).toThrow();
+    expect(() => parseSshPublicKey(keyLine("ssh-ed25519").replace("ssh-ed25519 ", "ssh-rsa "))).toThrow();
+    expect(() => parseSshPublicKey("ssh-rsa AAAAB3NzaC1yc2EAAAADAQAB")).toThrow(/Truncated/);
+  });
+
+  it("computes bit length ignoring leading zeros", () => {
+    expect(bitLength(new Uint8Array([0, 0x80, 0]))).toBe(16);
+    expect(bitLength(new Uint8Array([0x01]))).toBe(1);
+    expect(bitLength(new Uint8Array([0]))).toBe(0);
+  });
+});
+
+describe("assessment", () => {
+  const p = (f: string) => parseSshPublicKey(fixture(f));
+
+  it("rates keys by severity", () => {
+    expect(assessKey(p("rsa-1024.pub")).severity).toBe("high");
+    expect(assessKey(p("rsa-2048.pub")).severity).toBe("moderate");
+    expect(assessKey(p("rsa-4096.pub")).severity).toBe("moderate");
+    expect(assessKey(p("ed25519-256.pub")).severity).toBe("moderate");
+    expect(assessKey(p("ecdsa-256.pub")).severity).toBe("moderate");
+  });
+
+  it("never rates a recognized key as safe", () => {
+    for (const f of readdirSync(dir).filter((f) => f.endsWith(".pub"))) {
+      expect(["high", "moderate"]).toContain(assessKey(p(f)).severity);
+    }
+  });
+
+  it("reports no findings only when there are no keys", () => {
+    const empty = buildReport([]);
+    expect(empty.overall).toBe("none");
+    expect(empty.findings[0].detail).toMatch(/does not make the account quantum-safe/);
+    expect(buildReport([p("ed25519-256.pub")]).overall).toBe("moderate");
+  });
+
+  it("uses the worst finding as overall and counts algorithms", () => {
+    const r = buildReport([p("rsa-1024.pub"), p("ed25519-256.pub"), p("ed25519-256.pub")]);
+    expect(r.overall).toBe("high");
+    expect(r.keyCount).toBe(3);
+    expect(r.algorithms).toEqual({ "RSA 1024-bit": 1, Ed25519: 2 });
+  });
+
+  it("flags RSA below GitHub's 3072-bit minimum", () => {
+    const r = buildReport([p("rsa-2048.pub")]);
+    expect(r.findings.some((f) => f.title.includes("2048 and 3071"))).toBe(true);
+    expect(buildReport([p("rsa-3072.pub")]).findings.some((f) => f.title.includes("2048 and 3071"))).toBe(false);
+  });
+});
+
+describe("isValidUsername", () => {
+  it.each(["octocat", "a", "a-b", "A1-b2", "x".repeat(39)])("accepts %s", (u) => expect(isValidUsername(u)).toBe(true));
+  it.each(["", "-a", "a-", "a--b", "a b", "a/b", "../x", "x".repeat(40)])("rejects %s", (u) =>
+    expect(isValidUsername(u)).toBe(false),
+  );
+});

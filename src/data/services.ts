@@ -1,0 +1,74 @@
+// Service registry. To add a service: add an entry here. To make it work:
+// set status to "available" and add a page at src/pages/check/<id>.astro.
+// Every "coming-soon" entry gets a placeholder page automatically.
+
+export type ServiceStatus = "available" | "coming-soon";
+
+export interface Service {
+  id: string;
+  name: string;
+  description: string;
+  status: ServiceStatus;
+  /** What the user types in the search box. */
+  inputLabel: string;
+  placeholder: string;
+  /** What a scan will look at. */
+  checks: string[];
+  /** SVG path data for a 24x24 outline icon. */
+  icon: string;
+}
+
+export const SERVICES: Service[] = [
+  {
+    id: "github",
+    name: "GitHub",
+    description: "Check the public SSH keys on a GitHub account.",
+    status: "available",
+    inputLabel: "GitHub username",
+    placeholder: "octocat",
+    checks: ["Public SSH authentication keys", "Public SSH signing keys", "Algorithms and RSA key sizes"],
+    icon: "M6 3v12M18 9a3 3 0 1 0 0-6 3 3 0 0 0 0 6Zm0 0a9 9 0 0 1-9 9m-3 3a3 3 0 1 0 0-6 3 3 0 0 0 0 6Z",
+  },
+  {
+    id: "websites",
+    name: "Websites & domains",
+    description: "Check the TLS setup and key exchange of a website.",
+    status: "coming-soon",
+    inputLabel: "Domain",
+    placeholder: "example.com",
+    checks: ["TLS key exchange (hybrid post-quantum support)", "Certificate signature algorithms", "Protocol versions"],
+    icon: "M12 21a9 9 0 1 0 0-18 9 9 0 0 0 0 18Zm0 0c2.5-2.5 3.75-5.5 3.75-9S14.5 5.5 12 3m0 18c-2.5-2.5-3.75-5.5-3.75-9S9.5 5.5 12 3M3.5 9h17m-17 6h17",
+  },
+  {
+    id: "ssh-servers",
+    name: "SSH servers",
+    description: "Check which key exchange and host key algorithms a server offers.",
+    status: "coming-soon",
+    inputLabel: "Host",
+    placeholder: "ssh.example.com",
+    checks: ["Post-quantum hybrid key exchange support", "Host key algorithms", "Legacy algorithms"],
+    icon: "M4 5h16a1 1 0 0 1 1 1v12a1 1 0 0 1-1 1H4a1 1 0 0 1-1-1V6a1 1 0 0 1 1-1Zm3 5 3 2-3 2m5 0h5",
+  },
+  {
+    id: "tls-certificates",
+    name: "TLS certificates",
+    description: "Check the key type and size of a certificate chain.",
+    status: "coming-soon",
+    inputLabel: "Domain",
+    placeholder: "example.com",
+    checks: ["Leaf and intermediate key types", "RSA key sizes and curves", "Expiry and rotation"],
+    icon: "M7 11V8a5 5 0 0 1 10 0v3M6 11h12a1 1 0 0 1 1 1v8a1 1 0 0 1-1 1H6a1 1 0 0 1-1-1v-8a1 1 0 0 1 1-1Zm6 4v2",
+  },
+  {
+    id: "other",
+    name: "Other services",
+    description: "GitLab, package registries, VPNs and more.",
+    status: "coming-soon",
+    inputLabel: "Account or host",
+    placeholder: "",
+    checks: ["Public keys on other code hosts", "Signing keys on package registries", "VPN and remote access endpoints"],
+    icon: "M12 5v14m-7-7h14",
+  },
+];
+
+export const serviceHref = (s: Service) => `/check/${s.id}/`;

@@ -1,0 +1,132 @@
+<title>QCheck Icon Options</title>
+<meta name="claude:viewport-fit-sides" content="cover">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;800&display=swap" rel="stylesheet">
+<style>
+/* VOICE work: a brand sheet to pick a mark from
+   IDEA an identity designer's presentation board: each mark shown large, then at real favicon sizes, then in use
+   PICTURE the five marks themselves, drawn large on the brand's ink tile
+   COLOUR ink #0b1220 ground band, cyan #22d3ee accent, white panels; night uses ink panels
+   TYPE Inter 800 + Inter
+   LAYOUT title band with the five marks in a row; below, one card per mark with sizes and context */
+:root{color-scheme:light dark;--bg:light-dark(#ffffff,#070b14);--panel:light-dark(#f4f6f9,#111a2b);--ink:light-dark(#0b1220,#e8edf5);--muted:light-dark(#4a5568,#9aa7bb);--line:light-dark(#e2e6ec,#223048);--brand:#0b1220;--cyan:#22d3ee}
+:root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
+*{box-sizing:border-box;min-width:0}
+body{background:var(--bg);color:var(--ink);font:16px/1.55 Inter,system-ui,sans-serif;margin:0;overflow-x:clip}
+.band{padding-block:clamp(28px,4vw,56px);padding-left:max(5vw,16px,env(safe-area-inset-left,0px));padding-right:max(5vw,16px,env(safe-area-inset-right,0px))}
+.hero{background:var(--brand);color:#fff;margin-top:calc(-1*env(safe-area-inset-top,0px));padding-top:calc(env(safe-area-inset-top,0px) + 3rem)}
+.wrap{max-width:1240px;margin:0 auto}
+h1{font-size:clamp(32px,4.5vw,48px);line-height:1.05;letter-spacing:-.02em;margin:0;font-weight:800}
+.lede{color:#b8c3d6;max-width:62ch;margin:12px 0 0}
+.row{display:grid;grid-template-columns:repeat(5,minmax(0,1fr));gap:clamp(10px,2vw,24px);margin-top:36px}
+.row a{color:#fff;text-decoration:none;text-align:center;font-weight:600}
+.row svg{width:100%;max-width:150px;height:auto;display:block;margin:0 auto 10px;border-radius:24%}
+.row a:hover svg,.row a:focus-visible svg{outline:3px solid var(--cyan);outline-offset:4px}
+.cards{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,340px),1fr));gap:20px}
+.card{background:var(--panel);border:1px solid var(--line);border-radius:16px;padding:20px;scroll-margin-top:16px}
+.card h2{font-size:20px;margin:0;letter-spacing:-.01em}
+.card h2 b{display:inline-grid;place-items:center;width:28px;height:28px;border-radius:8px;background:var(--cyan);color:var(--brand);font-size:15px;margin-right:8px;vertical-align:2px}
+.card p{color:var(--muted);margin:6px 0 16px;font-size:15px}
+.sizes{display:flex;flex-wrap:wrap;align-items:flex-end;gap:16px;padding:16px;border-radius:12px;background:var(--bg);border:1px solid var(--line)}
+.sizes figure{margin:0;text-align:center;font-size:13px;color:var(--muted)}
+.sizes svg{display:block;margin:0 auto 6px}
+.r128{border-radius:28px}.r64{border-radius:14px}.r32{border-radius:7px}.r16{border-radius:3px}
+.tab{display:flex;align-items:center;gap:8px;margin-top:12px;background:light-dark(#dfe4ea,#1b2537);border-radius:10px 10px 0 0;padding:8px 12px;font-size:13px;width:max-content;max-width:100%}
+.tab span{white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.nav{display:flex;align-items:center;gap:10px;margin-top:10px;background:var(--brand);color:#fff;border-radius:10px;padding:10px 14px;font-weight:700}
+.note{color:var(--muted);font-size:14px;margin-top:24px}
+@media(max-width:600px){.row{grid-template-columns:repeat(3,minmax(0,1fr))}}
+</style>
+
+<header class="band hero">
+  <div class="wrap">
+    <h1>Pick a QCheck icon</h1>
+    <p class="lede">Ten marks in the site's ink and cyan. A to E are the first round. F to J explore qubits and orbits. Each one is shown large, at favicon sizes, in a browser tab and in the site header. Tell me the letter you like.</p>
+    <nav class="row" id="row" aria-label="Icon options"></nav>
+  </div>
+</header>
+
+<main class="band">
+  <div class="wrap">
+    <div class="cards" id="cards"></div>
+    <p class="note">All marks are plain SVG with no text inside, so they stay sharp at 16px and can be recolored later.</p>
+  </div>
+</main>
+
+<script>
+{
+const C = '#22d3ee', K = '#0b1220', W = '#ffffff';
+const tile = `<rect width="64" height="64" rx="14" fill="${K}"/>`;
+const icons = [
+  { id: 'A', name: 'Q-Key', idea: 'The letter Q whose tail is a key. Says "quantum" and "keys" in one shape.',
+    svg: `${tile}<circle cx="28" cy="28" r="14" fill="none" stroke="${C}" stroke-width="6"/>
+      <path d="M38 38 L53 53 M45 45 L49.5 40.5 M50 50 L54.5 45.5" stroke="${C}" stroke-width="5.5" stroke-linecap="round" fill="none"/>` },
+  { id: 'B', name: 'Orbit check', idea: 'Two electron orbits around a check mark. Quantum physics meets a security check.',
+    svg: `${tile}<g fill="none" stroke="${C}" stroke-width="2.5" opacity=".55">
+      <ellipse cx="32" cy="32" rx="24" ry="9" transform="rotate(-32 32 32)"/>
+      <ellipse cx="32" cy="32" rx="24" ry="9" transform="rotate(32 32 32)"/></g>
+      <circle cx="52.4" cy="19.3" r="3.5" fill="${C}"/>
+      <path d="M20.5 33 L28.5 41 L44 24.5" fill="none" stroke="${W}" stroke-width="6" stroke-linecap="round" stroke-linejoin="round"/>` },
+  { id: 'C', name: 'Qubit shield', idea: 'A shield holding a Bloch sphere, the standard drawing of a qubit. Protection for the quantum era.',
+    svg: `${tile}<path d="M32 8 L51 14.5 V30 C51 42.5 42.5 51.5 32 56.5 C21.5 51.5 13 42.5 13 30 V14.5 Z" fill="${C}"/>
+      <circle cx="32" cy="31" r="11" fill="none" stroke="${K}" stroke-width="2.5"/>
+      <ellipse cx="32" cy="31" rx="11" ry="3.8" fill="none" stroke="${K}" stroke-width="1.6" opacity=".55"/>
+      <path d="M32 31 L38.5 22.5" stroke="${K}" stroke-width="2.8" stroke-linecap="round"/>
+      <circle cx="38.5" cy="22.5" r="2.6" fill="${K}"/>` },
+  { id: 'D', name: 'Superposed lock', idea: 'A padlock that is open and closed at the same time, like a qubit in superposition. Asks "is it still safe?"',
+    svg: `${tile}<path d="M24 31 V24 a8 8 0 0 1 16 0 V19" transform="translate(0 -7)" fill="none" stroke="${W}" stroke-width="4.5" stroke-linecap="round" opacity=".32"/>
+      <path d="M24 31 V24 a8 8 0 0 1 16 0 V31" fill="none" stroke="${W}" stroke-width="4.5" stroke-linecap="round"/>
+      <rect x="17" y="30" width="30" height="23" rx="5" fill="${C}"/>
+      <circle cx="32" cy="39.5" r="3.2" fill="${K}"/><rect x="30.4" y="40" width="3.2" height="7" rx="1.6" fill="${K}"/>` },
+  { id: 'E', name: 'Footprint Q', idea: 'Broken rings like a fingerprint or a radar sweep, closing into a Q. Matches "your digital footprint".',
+    svg: `${tile}<g fill="none" stroke-linecap="round">
+      <circle cx="29" cy="29" r="17" stroke="${C}" stroke-width="4" stroke-dasharray="78 29" transform="rotate(60 29 29)"/>
+      <circle cx="29" cy="29" r="10.5" stroke="${W}" stroke-width="4" stroke-dasharray="44 22" transform="rotate(200 29 29)"/>
+      <circle cx="29" cy="29" r="4" stroke="${C}" stroke-width="4" stroke-dasharray="17 8.2" transform="rotate(20 29 29)"/>
+      <path d="M41 41 L53 53" stroke="${C}" stroke-width="6"/></g>` },
+  { id: 'F', name: 'Bloch sphere', idea: 'The textbook picture of a qubit: a sphere with a state arrow. Pure and recognizable to anyone in the field.',
+    svg: `${tile}<g fill="none" stroke="${C}">
+      <circle cx="32" cy="32" r="20" stroke-width="3.5"/>
+      <ellipse cx="32" cy="32" rx="20" ry="7" stroke-width="2" opacity=".5"/>
+      <ellipse cx="32" cy="32" rx="7" ry="20" stroke-width="1.5" opacity=".3"/></g>
+      <path d="M32 32 L43 17" stroke="${W}" stroke-width="3.5" stroke-linecap="round"/>
+      <circle cx="43" cy="17" r="3.8" fill="${W}"/><circle cx="32" cy="32" r="2.2" fill="${C}"/>` },
+  { id: 'G', name: 'Orbit Q', idea: 'A Q ring with an electron orbit cutting through it. The electron sits where the tail of the Q would be.',
+    svg: `${tile}<circle cx="29" cy="29" r="12.5" fill="none" stroke="${W}" stroke-width="5"/>
+      <ellipse cx="32" cy="32" rx="26" ry="9" transform="rotate(35 32 32)" fill="none" stroke="${C}" stroke-width="2.5"/>
+      <circle cx="53.3" cy="46.9" r="4.5" fill="${C}"/>` },
+  { id: 'H', name: 'Atom lock', idea: 'A classic three-orbit atom whose nucleus is a keyhole. Quantum physics guarding a lock.',
+    svg: `${tile}<g fill="none" stroke="${C}" stroke-width="2.2" opacity=".6">
+      <ellipse cx="32" cy="32" rx="25" ry="8.5"/>
+      <ellipse cx="32" cy="32" rx="25" ry="8.5" transform="rotate(60 32 32)"/>
+      <ellipse cx="32" cy="32" rx="25" ry="8.5" transform="rotate(120 32 32)"/></g>
+      <circle cx="32" cy="32" r="9" fill="${C}"/>
+      <circle cx="32" cy="30" r="2.6" fill="${K}"/><rect x="30.7" y="30.5" width="2.6" height="6" rx="1.3" fill="${K}"/>` },
+  { id: 'I', name: 'Orbit shield', idea: 'A security shield with one electron orbit around it. Protection, with the quantum threat circling.',
+    svg: `${tile}<path d="M32 12 L47 17 V30 C47 40 40.5 47.5 32 51.5 C23.5 47.5 17 40 17 30 V17 Z" fill="${C}"/>
+      <ellipse cx="32" cy="32" rx="27" ry="8.5" transform="rotate(-22 32 32)" fill="none" stroke="${W}" stroke-width="2.6"/>
+      <circle cx="57" cy="22" r="3.8" fill="${W}"/>` },
+  { id: 'J', name: 'Qubit Q', idea: 'A Bloch sphere whose state arrow runs out of the sphere and becomes the tail of a Q. Brand letter and qubit in one.',
+    svg: `${tile}<g fill="none" stroke="${C}">
+      <circle cx="29" cy="29" r="17" stroke-width="4.5"/>
+      <ellipse cx="29" cy="29" rx="17" ry="6" stroke-width="2" opacity=".5"/></g>
+      <path d="M29 29 L50 50" stroke="${W}" stroke-width="4.5" stroke-linecap="round"/>
+      <circle cx="51" cy="51" r="4.5" fill="${W}"/><circle cx="29" cy="29" r="2.6" fill="${C}"/>` },
+];
+const svg = (i, s, cls = '') => `<svg class="${cls}" width="${s}" height="${s}" viewBox="0 0 64 64" role="img" aria-label="Option ${i.id}: ${i.name}">${i.svg}</svg>`;
+document.getElementById('row').innerHTML = icons.map(i => `<a href="#option-${i.id}">${svg(i, 150)}${i.id}</a>`).join('');
+document.getElementById('cards').innerHTML = icons.map(i => `
+  <article class="card" id="option-${i.id}">
+    <h2><b>${i.id}</b>${i.name}</h2>
+    <p>${i.idea}</p>
+    <div class="sizes">
+      <figure>${svg(i, 128, 'r128')}128</figure>
+      <figure>${svg(i, 64, 'r64')}64</figure>
+      <figure>${svg(i, 32, 'r32')}32</figure>
+      <figure>${svg(i, 16, 'r16')}16</figure>
+    </div>
+    <div class="tab">${svg(i, 16, 'r16')}<span>QCheck · Is your digital footprint quantum-ready?</span></div>
+    <div class="nav">${svg(i, 28, 'r32')}QCheck</div>
+  </article>`).join('');
+}
+</script>
