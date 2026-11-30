@@ -5,6 +5,7 @@ import "../styles/global.css";
 import { SITE } from "../config/site";
 import { CIRG } from "../data/awareness";
 import Logo from "../components/Logo.astro";
+import Analytics from "@vercel/analytics/astro";
 import { GITHUB_LOGO } from "../data/logos";
 
 interface Props {
@@ -50,6 +51,11 @@ const fullTitle = title ? `${title} · ${SITE.name}` : `${SITE.name} · Free pos
     {noindex && <meta name="robots" content="noindex, follow" />}
     {jsonLd && <script type="application/ld+json" set:html={JSON.stringify(jsonLd).replace(/</g, "\\u003c")} />}
     <title>{fullTitle}</title>
+    <script is:inline>
+      // Vercel Web Analytics sends the full page URL. Remove the query string (it holds the checked username or
+      // domain, ?q=) and the hash before a page view leaves the browser. This runs before the analytics script loads.
+      window.webAnalyticsBeforeSend = (event) => ({ ...event, url: event.url.split(/[?#]/)[0] });
+    </script>
   </head>
   <body class="flex min-h-screen flex-col font-sans antialiased">
     <header class="bg-ink text-white">
@@ -91,9 +97,12 @@ const fullTitle = title ? `${title} · ${SITE.name}` : `${SITE.name} · Free pos
         <div>
           <p class="font-semibold text-slate-900">Privacy</p>
           <p class="mt-1">
-            No accounts, no tracking, no database. Scans run in your browser against public data, and nothing is
-            stored.
+            No accounts, no cookies, no database. Scans run in your browser against public data, and results are never
+            stored. We count page views without cookies.
           </p>
+          <a href="/privacy/" class="mt-1 inline-block font-medium text-slate-900 underline underline-offset-2">
+            Privacy policy →
+          </a>
         </div>
         <div>
           <p class="font-semibold text-slate-900">Open source</p>
@@ -111,5 +120,6 @@ const fullTitle = title ? `${title} · ${SITE.name}` : `${SITE.name} · Free pos
         </div>
       </div>
     </footer>
+    <Analytics />
   </body>
 </html>

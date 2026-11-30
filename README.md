@@ -8,7 +8,7 @@ Live site: https://amiquantumready.org
 
 ## Principles
 
-- No accounts, no OAuth, no database, no analytics.
+- No accounts, no OAuth, no database, no cookies. Page views are counted with cookieless Vercel Web Analytics, and the checked username or domain is removed before anything is sent (see `src/pages/privacy.astro`).
 - Scans run in the visitor's browser against public APIs. No server sees or stores results.
 - Only real data. If a scan fails, no report is shown.
 - "Quantum-vulnerable" is never presented as "broken", and no account is ever called quantum-safe.
@@ -54,6 +54,8 @@ src/
   pages/check/github.astro      GitHub check
   pages/check/gitlab.astro      GitLab check
   pages/check/[service].astro  "Coming soon" page for every other service
+  pages/privacy.astro          Privacy policy. Update it when the site sends data anywhere new.
+  layouts/Layout.astro         Shared layout, including Vercel Web Analytics and its URL filter
 test/                   Vitest tests with ssh-keygen fixtures
 design/                 Source for public/og-image.png (the link preview image)
 ```
@@ -76,6 +78,7 @@ The name and domain appear in several places:
 ## Deployment and search engines
 
 - The site is static (output in `dist/`) and runs on Vercel, which deploys every push to `main`.
+- Vercel Web Analytics counts page views without cookies. It is turned on in the Vercel dashboard and loaded by `<Analytics />` in `src/layouts/Layout.astro`. A `beforeSend` filter removes the query string, so the checked username or domain never reaches Vercel. Don't add custom events that carry personal data.
 - Submit `https://amiquantumready.org/sitemap-index.xml` in Google Search Console and Bing Webmaster Tools.
 - IndexNow (Bing, Yandex, Naver and others) is notified automatically: `.github/workflows/indexnow.yml` runs `npm run indexnow` when Vercel reports a successful deploy of `main`. You can also run it from the Actions tab, or locally with `npm run indexnow` (`-- --dry-run` shows what it sends). The key file is `public/<key>.txt`.
 - Check the link preview with a social card validator.

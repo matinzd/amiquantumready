@@ -118,7 +118,7 @@ function render(f: Facts, report: DomainReport): HTMLElement {
       "mt-2",
       "Quantum-vulnerable does not mean broken. No quantum computer today can forge these signatures. This check covers DNSSEC only; it does not look at the website's HTTPS certificate or key exchange.",
     ),
-    el("p", "mt-2", `Looked up through Google Public DNS at ${new Date().toLocaleString()}. Nothing was stored.`),
+    el("p", "mt-2", `Looked up through Google Public DNS at ${new Date().toLocaleString()}. The result was not stored.`),
   );
 
   return el("div", "", banner, stats, findings, table, recs, scope);
