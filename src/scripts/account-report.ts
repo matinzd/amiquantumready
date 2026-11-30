@@ -188,7 +188,7 @@ function renderReport(platform: Platform, scan: AccountScan, rows: KeyRow[], unr
       "mt-2",
       "This scan only covers public SSH and GPG keys. It does not see personal access tokens, the security of your devices, or the services you connect to. A clean result does not make an account quantum-safe.",
     ),
-    el("p", "mt-2", `Data read from the ${platform.name} API at ${new Date().toLocaleString()}. Nothing was stored.`),
+    el("p", "mt-2", `Data read from the ${platform.name} API at ${new Date().toLocaleString()}. The result was not stored.`),
   );
 
   return el("div", "", banner, stats, algorithms, findings, table, gpgTable, recs, scope);

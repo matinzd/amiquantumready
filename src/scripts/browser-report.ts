@@ -49,7 +49,7 @@ function render(r: BrowserResult): HTMLElement {
     el(
       "p",
       "mt-2",
-      "Your browser connected to pq.cloudflareresearch.com, a test server run by Cloudflare Research, and we read which key exchange that connection used. Like any website, Cloudflare sees your IP address. We do not receive or store anything.",
+      "Your browser connected to pq.cloudflareresearch.com, a test server run by Cloudflare Research, and we read which key exchange that connection used. Like any website, Cloudflare sees your IP address. We do not receive or store the result.",
     ),
     el("p", "mt-2", `Checked at ${new Date().toLocaleString()}.`),
   );
