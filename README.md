@@ -2,7 +2,7 @@
 
 Check if your digital footprint is ready for quantum computers.
 
-The site reads public data about your online accounts, identifies the cryptographic algorithms in use, and tells you which ones a future quantum computer could break. The first working check is **GitHub**: it reads the public SSH keys of any GitHub user.
+The site reads public data about your online accounts, identifies the cryptographic algorithms in use, and tells you which ones a future quantum computer could break. Working checks: **GitHub** and **GitLab.com**. Each reads the public SSH keys of any user.
 
 Live site (planned): https://amiquantumready.org
 
@@ -22,7 +22,7 @@ Live site (planned): https://amiquantumready.org
 | Informational | Context, no action needed now | Unknown key types, hardware keys, post-quantum key exchange note |
 | No findings | Nothing to assess | Account has no public SSH keys |
 
-RSA keys from 2048 to 3071 bits get an extra note because GitHub requires at least 3072 bits for new RSA keys (since October 14, 2026).
+Facts about each host (minimum RSA size, post-quantum key exchange, settings path) live in `src/lib/platforms.ts` with their sources. For example, RSA keys from 2048 to 3071 bits get an extra note on GitHub, which requires at least 3072 bits for new RSA keys (since October 14, 2026). Expired keys (GitLab) are listed but not rated.
 
 ## Development
 
@@ -45,9 +45,14 @@ src/
   data/awareness.ts     Dated rumor notice and CIRG info. Update these here.
   lib/ssh/parse.ts      OpenSSH public key parser and SHA-256 fingerprint
   lib/assess.ts         Severity rules, findings and recommendations (pure)
-  lib/github.ts         GitHub REST API client with typed errors
-  scripts/github-report.ts  Renders the report in the browser
-  pages/check/github.astro  GitHub check
+  lib/platforms.ts      Verified facts per code host, with sources
+  lib/scan.ts           Shared account scan shape and HTTP error handling
+  lib/github.ts         GitHub REST API client (3 requests per check)
+  lib/gitlab.ts         gitlab.com REST API client (2 requests per check)
+  components/AccountCheck.astro  Check page shared by code hosts
+  scripts/account-report.ts     Renders the report in the browser
+  pages/check/github.astro      GitHub check
+  pages/check/gitlab.astro      GitLab check
   pages/check/[service].astro  "Coming soon" page for every other service
 test/                   Vitest tests with ssh-keygen fixtures
 design/                 Icon options and the source for public/og-image.png

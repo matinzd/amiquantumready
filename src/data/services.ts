@@ -30,6 +30,16 @@ export const SERVICES: Service[] = [
     icon: "M6 3v12M18 9a3 3 0 1 0 0-6 3 3 0 0 0 0 6Zm0 0a9 9 0 0 1-9 9m-3 3a3 3 0 1 0 0-6 3 3 0 0 0 0 6Z",
   },
   {
+    id: "gitlab",
+    name: "GitLab",
+    description: "Check the public SSH keys on a GitLab.com account.",
+    status: "available",
+    inputLabel: "GitLab username",
+    placeholder: "your-username",
+    checks: ["Public SSH keys on gitlab.com", "Whether each key is used to sign in, to sign commits, or both", "Algorithms, RSA key sizes and expired keys"],
+    icon: "M18 21a3 3 0 1 0 0-6 3 3 0 0 0 0 6ZM6 9a3 3 0 1 0 0-6 3 3 0 0 0 0 6Zm0 0v12m0-12a9 9 0 0 0 9 9",
+  },
+  {
     id: "websites",
     name: "Websites & domains",
     description: "Check the TLS setup and key exchange of a website.",
@@ -62,7 +72,7 @@ export const SERVICES: Service[] = [
   {
     id: "other",
     name: "Other services",
-    description: "GitLab, package registries, VPNs and more.",
+    description: "Package registries, VPNs and more.",
     status: "coming-soon",
     inputLabel: "Account or host",
     placeholder: "",

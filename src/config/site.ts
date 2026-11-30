@@ -4,7 +4,7 @@ export const SITE = {
   domain: "amiquantumready.org",
   tagline: "Check if your digital footprint is ready for quantum computers.",
   description:
-    "Free post-quantum readiness check. Find RSA, ECDSA and Ed25519 keys on your GitHub account that a future quantum computer could break.",
+    "Free post-quantum readiness check. Find RSA, ECDSA and Ed25519 keys on your GitHub or GitLab account that a future quantum computer could break.",
   url: "https://amiquantumready.org",
   repo: "https://github.com/matinzd/amiquantumready",
 };

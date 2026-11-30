@@ -94,8 +94,16 @@ export function assessKey(key: ParsedKey, platform: Platform): KeyAssessment {
 
 const worst = (a: Severity, b: Severity) => (SEVERITY_ORDER.indexOf(a) <= SEVERITY_ORDER.indexOf(b) ? a : b);
 
-/** `unreadable` is the number of listed keys that could not be parsed. */
-export function buildReport(keys: ParsedKey[], platform: Platform, unreadable = 0): Report {
+/**
+ * `keys` are the active keys to rate. `unreadable` counts listed keys that could
+ * not be parsed, and `expired` counts keys the host marks as expired: neither is
+ * rated, but both are reported.
+ */
+export function buildReport(
+  keys: ParsedKey[],
+  platform: Platform,
+  { unreadable = 0, expired = 0 }: { unreadable?: number; expired?: number } = {},
+): Report {
   const { name } = platform;
   const assessed = keys.map((k) => ({ key: k, ...assessKey(k, platform) }));
   const algorithms: Record<string, number> = {};
@@ -115,14 +123,22 @@ export function buildReport(keys: ParsedKey[], platform: Platform, unreadable = 
   const findings: Finding[] = [];
   const recommendations: string[] = [];
 
-  if (keys.length === 0 && unreadable > 0) {
-    findings.push({
-      severity: "info",
-      title: "Keys found, but they could not be read",
-      detail:
-        `${name} lists public SSH keys for this account, but none of them could be parsed, so we could not assess them. Check them manually with \`ssh-keygen -lf\`.`,
-      count: unreadable,
-    });
+  const expiredFinding: Finding = {
+    severity: "info",
+    title: "Expired keys",
+    detail: `${name} marks these keys as expired, so they can no longer be used. They are not included in the rating. Delete them to keep your key list clean.`,
+    count: expired,
+  };
+
+  if (keys.length === 0 && (unreadable > 0 || expired > 0)) {
+    if (unreadable > 0)
+      findings.push({
+        severity: "info",
+        title: "Keys found, but they could not be read",
+        detail: `${name} lists public SSH keys for this account, but none of them could be parsed, so we could not assess them. Check them manually with \`ssh-keygen -lf\`.`,
+        count: unreadable,
+      });
+    if (expired > 0) findings.push(expiredFinding);
     return { overall: "info", keyCount: 0, algorithms, findings, recommendations };
   }
 
@@ -182,6 +198,8 @@ export function buildReport(keys: ParsedKey[], platform: Platform, unreadable = 
       `Plan to replace RSA keys below ${minBits} bits. Ed25519 is a good choice: it is short, fast and strong against classical attacks (it is not quantum-safe).`,
     );
   }
+
+  if (expired > 0) findings.push(expiredFinding);
 
   if (unknown > 0) {
     findings.push({

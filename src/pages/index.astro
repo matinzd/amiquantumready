@@ -22,7 +22,7 @@ const jsonLd = {
       sameAs: [SITE.repo],
       offers: { "@type": "Offer", price: "0", priceCurrency: "USD" },
       featureList: [
-        "Check public GitHub SSH keys for quantum-vulnerable algorithms",
+        "Check public GitHub and GitLab SSH keys for quantum-vulnerable algorithms",
         "Detect RSA, ECDSA, Ed25519 and DSA keys and RSA key sizes",
         "Severity ratings and recommendations",
       ],
@@ -61,7 +61,7 @@ const severities = [
 
   <section id="services" class="mx-auto max-w-6xl scroll-mt-6 px-4 py-16 sm:px-6">
     <h2 class="text-2xl font-bold tracking-tight">Choose what to check</h2>
-    <p class="mt-2 text-slate-600">Start with GitHub. More services are on the way.</p>
+    <p class="mt-2 text-slate-600">GitHub and GitLab work today. More services are on the way.</p>
     <div class="mt-8 grid gap-4 sm:grid-cols-2 lg:grid-cols-3">
       {SERVICES.map((s) => <ServiceCard service={s} />)}
     </div>

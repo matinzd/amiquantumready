@@ -4,6 +4,7 @@
 
 import { buildReport, assessKey, SEVERITY_LABEL, SEVERITY_ORDER, type Report, type Severity } from "../lib/assess";
 import { scanGitHubUser } from "../lib/github";
+import { scanGitLabUser } from "../lib/gitlab";
 import { PLATFORMS, type Platform } from "../lib/platforms";
 import { ScanError, type AccountScan } from "../lib/scan";
 import { SITE } from "../config/site";
@@ -45,28 +46,29 @@ interface KeyRow {
   key: ParsedKey;
   fingerprint: string;
   uses: string[];
+  expired: boolean;
 }
 
 const SCANNERS: Record<Platform["id"], ((username: string) => Promise<AccountScan>) | undefined> = {
   github: scanGitHubUser,
-  gitlab: undefined,
+  gitlab: scanGitLabUser,
 };
 
 async function collectKeys(scan: AccountScan): Promise<{ rows: KeyRow[]; unreadable: number }> {
   const byKey = new Map<string, KeyRow>();
   let unreadable = 0;
-  const add = async (line: string, use: string) => {
+  const add = async (line: string, use: string, expired: boolean) => {
     const id = line.trim().split(/\s+/).slice(0, 2).join(" ");
     const existing = byKey.get(id);
     if (existing) return void existing.uses.push(use);
     try {
       const key = parseSshPublicKey(line);
-      byKey.set(id, { key, fingerprint: await fingerprint(key.blob), uses: [use] });
+      byKey.set(id, { key, fingerprint: await fingerprint(key.blob), uses: [use], expired });
     } catch {
       unreadable++;
     }
   };
-  for (const k of scan.keys) await add(k.key, k.use);
+  for (const k of scan.keys) await add(k.key, k.use, k.expired ?? false);
   return { rows: [...byKey.values()], unreadable };
 }
 
@@ -110,11 +112,11 @@ function renderReport(platform: Platform, scan: AccountScan, rows: KeyRow[], unr
 
   const authCount = rows.filter((r) => r.uses.includes("Authentication")).length;
   const signCount = rows.filter((r) => r.uses.includes("Signing")).length;
-  const highCount = rows.filter((r) => assessKey(r.key, platform).severity === "high").length;
+  const highCount = rows.filter((r) => !r.expired && assessKey(r.key, platform).severity === "high").length;
   const stats = el(
     "div",
     "mt-6 grid grid-cols-2 gap-3 sm:grid-cols-4",
-    stat("Public SSH keys", report.keyCount),
+    stat("Public SSH keys", rows.length),
     stat("Authentication / signing", `${authCount} / ${signCount}`),
     stat("Algorithms", Object.keys(report.algorithms).length),
     stat("High-severity keys", highCount),
@@ -177,13 +179,16 @@ function renderReport(platform: Platform, scan: AccountScan, rows: KeyRow[], unr
             "divide-y divide-slate-100",
             ...rows.map((r) => {
               const a = assessKey(r.key, platform);
+              const rating = r.expired
+                ? [el("span", "rounded-full bg-slate-100 px-2.5 py-0.5 text-xs font-semibold text-slate-600", "Expired"), el("p", "mt-1 min-w-48 text-xs text-slate-500", "Can no longer be used. Not rated.")]
+                : [badge(a.severity), el("p", "mt-1 min-w-48 text-xs text-slate-500", a.summary)];
               return el(
                 "tr",
                 "align-top",
                 el("td", "px-4 py-3 font-medium whitespace-nowrap", a.algorithm),
                 el("td", "px-4 py-3 whitespace-nowrap text-slate-600", r.uses.join(", ")),
                 el("td", "px-4 py-3 font-mono text-xs break-all text-slate-600", r.fingerprint),
-                el("td", "px-4 py-3", badge(a.severity), el("p", "mt-1 min-w-48 text-xs text-slate-500", a.summary)),
+                el("td", "px-4 py-3", ...rating),
               );
             }),
           ),
@@ -238,7 +243,8 @@ async function run() {
   try {
     const scan = await scanner(q);
     const { rows, unreadable } = await collectKeys(scan);
-    const report = buildReport(rows.map((r) => r.key), platform, unreadable);
+    const active = rows.filter((r) => !r.expired);
+    const report = buildReport(active.map((r) => r.key), platform, { unreadable, expired: rows.length - active.length });
     document.getElementById("state-report")!.replaceChildren(renderReport(platform, scan, rows, unreadable, report));
     show("report");
   } catch (e) {

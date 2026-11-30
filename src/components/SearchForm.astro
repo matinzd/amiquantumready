@@ -18,14 +18,20 @@ const { service = SERVICES[0], value = "" } = Astro.props;
   >
     {
       SERVICES.map((s) => (
-        <option value={s.id} disabled={s.status !== "available"} selected={s.id === service.id}>
+        <option
+          value={s.id}
+          disabled={s.status !== "available"}
+          selected={s.id === service.id}
+          data-label={s.inputLabel}
+          data-placeholder={`${s.inputLabel}, e.g. ${s.placeholder}`}
+        >
           {s.name}
           {s.status !== "available" ? " (soon)" : ""}
         </option>
       ))
     }
   </select>
-  <label class="sr-only" for="search-input">{service.inputLabel}</label>
+  <label class="sr-only" for="search-input" data-input-label>{service.inputLabel}</label>
   <input
     id="search-input"
     name="q"
@@ -48,6 +54,13 @@ const { service = SERVICES[0], value = "" } = Astro.props;
 <script>
   // Navigate to /check/<service>/?q=<value>. Plain GET navigation, nothing is sent anywhere else.
   for (const form of document.querySelectorAll<HTMLFormElement>("form[data-search]")) {
+    // Keep the input's label and placeholder in step with the chosen service.
+    const select = form.querySelector<HTMLSelectElement>("select[name=service]")!;
+    select.addEventListener("change", () => {
+      const { label, placeholder } = select.selectedOptions[0].dataset;
+      form.querySelector<HTMLInputElement>("input[name=q]")!.placeholder = placeholder ?? "";
+      form.querySelector("[data-input-label]")!.textContent = label ?? "";
+    });
     form.addEventListener("submit", (e) => {
       e.preventDefault();
       const data = new FormData(form);

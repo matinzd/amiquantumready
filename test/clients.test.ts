@@ -1,5 +1,6 @@
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { scanGitHubUser } from "../src/lib/github";
+import { isValidGitLabUsername, scanGitLabUser } from "../src/lib/gitlab";
 import { ScanError } from "../src/lib/scan";
 
 type Route = { status?: number; body?: unknown; headers?: Record<string, string> };
@@ -83,4 +84,58 @@ describe("scanGitHubUser", () => {
     await expectError(scanGitHubUser("bad--name"), "invalid");
     expect(fetch).not.toHaveBeenCalled();
   });
+});
+
+describe("scanGitLabUser", () => {
+  const user = { id: 1, username: "fox", name: "Fox", avatar_url: null, web_url: "https://gitlab.com/fox" };
+  const now = new Date("2026-11-30T00:00:00Z");
+
+  it("maps usage types to uses and marks expired keys", async () => {
+    mockFetch({
+      "/users?username=fox": { body: [user] },
+      "/users/fox/keys": {
+        body: [
+          { key: ED, usage_type: "auth_and_signing", expires_at: null },
+          { key: RSA, usage_type: "signing", expires_at: "2025-01-01T00:00:00.000Z" },
+          { key: ED, usage_type: "auth", expires_at: "2027-01-01T00:00:00.000Z" },
+        ],
+      },
+    });
+    const scan = await scanGitLabUser("fox", now);
+    expect(scan.keys).toEqual([
+      { key: ED, use: "Authentication" },
+      { key: ED, use: "Signing" },
+      { key: RSA, use: "Signing", expired: true },
+      { key: ED, use: "Authentication" },
+    ]);
+    expect(scan.user).toEqual({ login: "fox", name: "Fox", avatarUrl: null, profileUrl: "https://gitlab.com/fox" });
+  });
+
+  it("asks for 100 keys per page", async () => {
+    const fetch = mockFetch({ "/users?username=fox": { body: [user] }, "/users/fox/keys": { body: [] } });
+    await scanGitLabUser("fox", now);
+    expect(fetch.mock.calls.map((c) => c[0])).toContain("https://gitlab.com/api/v4/users/fox/keys?per_page=100");
+  });
+
+  it("reports unknown users from an empty lookup", async () => {
+    mockFetch({ "/users?username=": { body: [] }, "/keys": { body: [] } });
+    await expectError(scanGitLabUser("nobody", now), "not-found");
+  });
+
+  it("reports unknown users from a 404 on keys", async () => {
+    mockFetch({ "/users?username=": { body: [] }, "/keys": { status: 404, body: { message: "404 User Not Found" } } });
+    const e = await expectError(scanGitLabUser("nobody", now), "not-found");
+    expect(e.message).toMatch(/GitLab/);
+  });
+
+  it("reports the rate limit on 429", async () => {
+    mockFetch({ "/users": { status: 429, body: {} } });
+    const e = await expectError(scanGitLabUser("fox", now), "rate-limit");
+    expect(e.message).toMatch(/GitLab is limiting requests/);
+  });
+
+  it.each(["fox", "a", "first.last", "under_score", "x-y", "_lead"])("accepts %s", (u) => expect(isValidGitLabUsername(u)).toBe(true));
+  it.each(["", "-lead", "trail.", "repo.git", "feed.atom", "a b", "a/b", "../x"])("rejects %s", (u) =>
+    expect(isValidGitLabUsername(u)).toBe(false),
+  );
 });

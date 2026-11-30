@@ -3,7 +3,7 @@ import { join } from "node:path";
 import { describe, expect, it } from "vitest";
 import { buildReport, assessKey } from "../src/lib/assess";
 import { isValidUsername } from "../src/lib/github";
-import { GITHUB } from "../src/lib/platforms";
+import { GITHUB, GITLAB } from "../src/lib/platforms";
 import { bitLength, fingerprint, parseSshPublicKey } from "../src/lib/ssh/parse";
 
 const dir = join(import.meta.dirname, "fixtures");
@@ -108,10 +108,28 @@ describe("assessment", () => {
   });
 
   it("reports unreadable keys instead of 'no keys'", () => {
-    const r = buildReport([], GITHUB, 2);
+    const r = buildReport([], GITHUB, { unreadable: 2 });
     expect(r.overall).toBe("info");
     expect(r.findings[0].title).toMatch(/could not be read/);
     expect(r.findings.some((f) => f.title === "No public SSH keys found")).toBe(false);
+  });
+
+  it("only states GitHub facts in GitHub reports", () => {
+    const r = buildReport([p("rsa-2048.pub")], GITLAB);
+    const text = JSON.stringify(r);
+    expect(text).not.toMatch(/GitHub|3072|sntrup/);
+    expect(text).toMatch(/mlkem768x25519-sha256/);
+    expect(assessKey(p("rsa-2048.pub"), GITLAB).summary).not.toMatch(/3072/);
+  });
+
+  it("reports expired keys without rating them", () => {
+    const r = buildReport([p("ed25519-256.pub")], GITLAB, { expired: 1 });
+    expect(r.overall).toBe("moderate");
+    expect(r.keyCount).toBe(1);
+    expect(r.findings.find((f) => f.title === "Expired keys")?.count).toBe(1);
+    const only = buildReport([], GITLAB, { expired: 2 });
+    expect(only.overall).toBe("info");
+    expect(only.findings.some((f) => f.title === "No public SSH keys found")).toBe(false);
   });
 
   it("flags RSA below GitHub's 3072-bit minimum", () => {
