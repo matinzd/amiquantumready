@@ -11,7 +11,7 @@ const service = SERVICES.find((s) => s.id === "domain")!;
   description="Free check of a domain's DNSSEC: which algorithms sign its DNS records, RSA key sizes, whether DNSSEC validates, and what a future quantum computer could forge."
 >
   <section class="bg-ink pb-14 pt-12 text-white">
-    <div class="mx-auto max-w-6xl px-4 text-center sm:px-6">
+    <div class="stagger mx-auto max-w-6xl px-4 text-center sm:px-6">
       <h1 class="text-3xl font-extrabold tracking-tight sm:text-4xl">Domain DNSSEC check</h1>
       <p class="mx-auto mt-3 max-w-2xl text-slate-300">
         Enter a domain. We look up the keys that sign its DNS records (DNSSEC), identify each algorithm and key size, and

@@ -17,3 +17,59 @@ body {
   background: #f6f7f9;
   color: #0f172a;
 }
+
+/* Motion. Everything is off for people who ask for reduced motion. Hidden
+   states live only in keyframes, so content stays visible if an animation
+   does not run. */
+@media (prefers-reduced-motion: no-preference) {
+  /* Native cross-page transitions. The header stays in place while the page changes. */
+  @view-transition {
+    navigation: auto;
+  }
+  header {
+    view-transition-name: site-header;
+  }
+
+  @keyframes fade-up {
+    from {
+      opacity: 0;
+      transform: translateY(12px);
+    }
+  }
+
+  /* Children enter one after another (hero text, page intro). */
+  .stagger > * {
+    animation: fade-up 500ms cubic-bezier(0.2, 0.7, 0.2, 1) both;
+  }
+  .stagger > :nth-child(2) { animation-delay: 60ms; }
+  .stagger > :nth-child(3) { animation-delay: 120ms; }
+  .stagger > :nth-child(4) { animation-delay: 180ms; }
+  .stagger > :nth-child(5) { animation-delay: 240ms; }
+  .stagger > :nth-child(n + 6) { animation-delay: 300ms; }
+
+  /* Check pages: the report and the error message enter when show() reveals them.
+     The report's sections follow one after another. */
+  #state-error:not([hidden]) {
+    animation: fade-up 300ms ease-out both;
+  }
+  #state-report:not([hidden]) > * > * {
+    animation: fade-up 450ms cubic-bezier(0.2, 0.7, 0.2, 1) both;
+  }
+  #state-report > * > :nth-child(2) { animation-delay: 80ms; }
+  #state-report > * > :nth-child(3) { animation-delay: 160ms; }
+  #state-report > * > :nth-child(4) { animation-delay: 240ms; }
+  #state-report > * > :nth-child(n + 5) { animation-delay: 320ms; }
+
+  /* Small blocks fade in as they scroll into view, where the browser supports it. */
+  /* Longhands only: the minifier folds a full set into an `animation` shorthand
+     with view(), which Chrome does not parse. */
+  @supports (animation-timeline: view()) {
+    .reveal {
+      animation-name: fade-up;
+      animation-timing-function: linear;
+      animation-fill-mode: both;
+      animation-timeline: view();
+      animation-range: entry 0% entry 100%;
+    }
+  }
+}
