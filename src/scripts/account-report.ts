@@ -1,8 +1,11 @@
-// Client-side GitHub scan: fetch public keys, assess them, render the report.
+// Client-side account check: fetch public keys from a code host, assess them,
+// render the report. The page sets the host with data-platform on #account-check.
 // All API data is inserted with textContent, never as HTML.
 
 import { buildReport, assessKey, SEVERITY_LABEL, SEVERITY_ORDER, type Report, type Severity } from "../lib/assess";
-import { scanGitHubUser, ScanError, type GitHubScan } from "../lib/github";
+import { scanGitHubUser } from "../lib/github";
+import { PLATFORMS, type Platform } from "../lib/platforms";
+import { ScanError, type AccountScan } from "../lib/scan";
 import { SITE } from "../config/site";
 import { fingerprint, parseSshPublicKey, type ParsedKey } from "../lib/ssh/parse";
 
@@ -44,7 +47,12 @@ interface KeyRow {
   uses: string[];
 }
 
-async function collectKeys(scan: GitHubScan): Promise<{ rows: KeyRow[]; unreadable: number }> {
+const SCANNERS: Record<Platform["id"], ((username: string) => Promise<AccountScan>) | undefined> = {
+  github: scanGitHubUser,
+  gitlab: undefined,
+};
+
+async function collectKeys(scan: AccountScan): Promise<{ rows: KeyRow[]; unreadable: number }> {
   const byKey = new Map<string, KeyRow>();
   let unreadable = 0;
   const add = async (line: string, use: string) => {
@@ -58,8 +66,7 @@ async function collectKeys(scan: GitHubScan): Promise<{ rows: KeyRow[]; unreadab
       unreadable++;
     }
   };
-  for (const k of scan.authKeys) await add(k.key, "Authentication");
-  for (const k of scan.signingKeys) await add(k.key, "Signing");
+  for (const k of scan.keys) await add(k.key, k.use);
   return { rows: [...byKey.values()], unreadable };
 }
 
@@ -71,16 +78,20 @@ function section(title: string, ...children: Child[]) {
   return el("section", "mt-8", el("h2", "text-lg font-bold tracking-tight", title), ...children);
 }
 
-function renderReport(scan: GitHubScan, rows: KeyRow[], unreadable: number, report: Report): HTMLElement {
+function renderReport(platform: Platform, scan: AccountScan, rows: KeyRow[], unreadable: number, report: Report): HTMLElement {
   const { user } = scan;
   const sev = report.overall;
 
-  const avatar = el("img", "size-16 rounded-full border-2 border-white/60 bg-white sm:size-20") as HTMLImageElement;
-  avatar.src = `${user.avatar_url}${user.avatar_url.includes("?") ? "&" : "?"}s=160`;
-  avatar.alt = `${user.login} avatar`;
+  let avatar: HTMLImageElement | null = null;
+  if (user.avatarUrl) {
+    avatar = el("img", "size-16 rounded-full border-2 border-white/60 bg-white sm:size-20") as HTMLImageElement;
+    avatar.referrerPolicy = "no-referrer";
+    avatar.src = user.avatarUrl;
+    avatar.alt = `${user.login} avatar`;
+  }
 
-  const profile = el("a", "text-sm text-white/90 underline", "View profile on GitHub");
-  profile.setAttribute("href", user.html_url);
+  const profile = el("a", "text-sm text-white/90 underline", `View profile on ${platform.name}`);
+  profile.setAttribute("href", user.profileUrl);
   profile.setAttribute("rel", "noopener");
 
   const banner = el(
@@ -99,7 +110,7 @@ function renderReport(scan: GitHubScan, rows: KeyRow[], unreadable: number, repo
 
   const authCount = rows.filter((r) => r.uses.includes("Authentication")).length;
   const signCount = rows.filter((r) => r.uses.includes("Signing")).length;
-  const highCount = rows.filter((r) => assessKey(r.key).severity === "high").length;
+  const highCount = rows.filter((r) => assessKey(r.key, platform).severity === "high").length;
   const stats = el(
     "div",
     "mt-6 grid grid-cols-2 gap-3 sm:grid-cols-4",
@@ -165,7 +176,7 @@ function renderReport(scan: GitHubScan, rows: KeyRow[], unreadable: number, repo
             "tbody",
             "divide-y divide-slate-100",
             ...rows.map((r) => {
-              const a = assessKey(r.key);
+              const a = assessKey(r.key, platform);
               return el(
                 "tr",
                 "align-top",
@@ -179,7 +190,7 @@ function renderReport(scan: GitHubScan, rows: KeyRow[], unreadable: number, repo
         ),
       ),
       unreadable > 0 && el("p", "mt-2 text-sm text-slate-500", `${unreadable} key(s) could not be read and are not included.`),
-      (scan.authKeys.length >= 100 || scan.signingKeys.length >= 100) &&
+      scan.truncated &&
         el("p", "mt-2 text-sm text-slate-500", "This account has 100 or more keys of one kind. Only the first 100 were checked."),
     );
 
@@ -206,7 +217,7 @@ function renderReport(scan: GitHubScan, rows: KeyRow[], unreadable: number, repo
       "mt-2",
       "This scan only covers public SSH keys. It does not see GPG keys, personal access tokens, the security of your devices, or the services you connect to. A clean result does not make an account quantum-safe.",
     ),
-    el("p", "mt-2", `Data read from the GitHub API at ${new Date().toLocaleString()}. Nothing was stored.`),
+    el("p", "mt-2", `Data read from the ${platform.name} API at ${new Date().toLocaleString()}. Nothing was stored.`),
   );
 
   return el("div", "", banner, stats, algorithms, findings, table, recs, scope);
@@ -220,13 +231,15 @@ async function run() {
   const q = new URLSearchParams(location.search).get("q")?.trim().replace(/^@/, "");
   if (!q) return;
   document.querySelector<HTMLInputElement>("#search-input")!.value = q;
-  document.title = `@${q} · GitHub check · ${SITE.name}`;
+  const platform = PLATFORMS[document.getElementById("account-check")!.dataset.platform as Platform["id"]];
+  const scanner = SCANNERS[platform.id]!;
+  document.title = `@${q} · ${platform.name} check · ${SITE.name}`;
   show("loading");
   try {
-    const scan = await scanGitHubUser(q);
+    const scan = await scanner(q);
     const { rows, unreadable } = await collectKeys(scan);
-    const report = buildReport(rows.map((r) => r.key), unreadable);
-    document.getElementById("state-report")!.replaceChildren(renderReport(scan, rows, unreadable, report));
+    const report = buildReport(rows.map((r) => r.key), platform, unreadable);
+    document.getElementById("state-report")!.replaceChildren(renderReport(platform, scan, rows, unreadable, report));
     show("report");
   } catch (e) {
     const message = e instanceof ScanError ? e.message : "Something went wrong while reading the keys.";

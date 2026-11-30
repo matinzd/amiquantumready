@@ -3,6 +3,7 @@ import { join } from "node:path";
 import { describe, expect, it } from "vitest";
 import { buildReport, assessKey } from "../src/lib/assess";
 import { isValidUsername } from "../src/lib/github";
+import { GITHUB } from "../src/lib/platforms";
 import { bitLength, fingerprint, parseSshPublicKey } from "../src/lib/ssh/parse";
 
 const dir = join(import.meta.dirname, "fixtures");
@@ -73,50 +74,50 @@ describe("assessment", () => {
   const p = (f: string) => parseSshPublicKey(fixture(f));
 
   it("rates keys by severity", () => {
-    expect(assessKey(p("rsa-1024.pub")).severity).toBe("high");
-    expect(assessKey(p("rsa-2048.pub")).severity).toBe("moderate");
-    expect(assessKey(p("rsa-4096.pub")).severity).toBe("moderate");
-    expect(assessKey(p("ed25519-256.pub")).severity).toBe("moderate");
-    expect(assessKey(p("ecdsa-256.pub")).severity).toBe("moderate");
+    expect(assessKey(p("rsa-1024.pub"), GITHUB).severity).toBe("high");
+    expect(assessKey(p("rsa-2048.pub"), GITHUB).severity).toBe("moderate");
+    expect(assessKey(p("rsa-4096.pub"), GITHUB).severity).toBe("moderate");
+    expect(assessKey(p("ed25519-256.pub"), GITHUB).severity).toBe("moderate");
+    expect(assessKey(p("ecdsa-256.pub"), GITHUB).severity).toBe("moderate");
   });
 
   it("never rates a recognized key as safe", () => {
     for (const f of readdirSync(dir).filter((f) => f.endsWith(".pub"))) {
-      expect(["high", "moderate"]).toContain(assessKey(p(f)).severity);
+      expect(["high", "moderate"]).toContain(assessKey(p(f), GITHUB).severity);
     }
   });
 
   it("reports no findings only when there are no keys", () => {
-    const empty = buildReport([]);
+    const empty = buildReport([], GITHUB);
     expect(empty.overall).toBe("none");
     expect(empty.findings[0].detail).toMatch(/does not make the account quantum-safe/);
-    expect(buildReport([p("ed25519-256.pub")]).overall).toBe("moderate");
+    expect(buildReport([p("ed25519-256.pub")], GITHUB).overall).toBe("moderate");
   });
 
   it("uses the worst finding as overall and counts algorithms", () => {
-    const r = buildReport([p("rsa-1024.pub"), p("ed25519-256.pub"), p("ed25519-256.pub")]);
+    const r = buildReport([p("rsa-1024.pub"), p("ed25519-256.pub"), p("ed25519-256.pub")], GITHUB);
     expect(r.overall).toBe("high");
     expect(r.keyCount).toBe(3);
     expect(r.algorithms).toEqual({ "RSA 1024-bit": 1, Ed25519: 2 });
   });
 
   it("does not claim quantum-vulnerable keys when only unknown types exist", () => {
-    const r = buildReport([parseSshPublicKey(keyLine("ssh-mldsa65", new Uint8Array(10)))]);
+    const r = buildReport([parseSshPublicKey(keyLine("ssh-mldsa65", new Uint8Array(10)))], GITHUB);
     expect(r.overall).toBe("info");
     expect(r.findings.some((f) => f.severity === "moderate")).toBe(false);
   });
 
   it("reports unreadable keys instead of 'no keys'", () => {
-    const r = buildReport([], 2);
+    const r = buildReport([], GITHUB, 2);
     expect(r.overall).toBe("info");
     expect(r.findings[0].title).toMatch(/could not be read/);
     expect(r.findings.some((f) => f.title === "No public SSH keys found")).toBe(false);
   });
 
   it("flags RSA below GitHub's 3072-bit minimum", () => {
-    const r = buildReport([p("rsa-2048.pub")]);
+    const r = buildReport([p("rsa-2048.pub")], GITHUB);
     expect(r.findings.some((f) => f.title.includes("2048 and 3071"))).toBe(true);
-    expect(buildReport([p("rsa-3072.pub")]).findings.some((f) => f.title.includes("2048 and 3071"))).toBe(false);
+    expect(buildReport([p("rsa-3072.pub")], GITHUB).findings.some((f) => f.title.includes("2048 and 3071"))).toBe(false);
   });
 });
 

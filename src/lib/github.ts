@@ -1,6 +1,6 @@
-// Reads public data from the GitHub REST API. Runs in the visitor's browser,
-// so requests count against the visitor's own unauthenticated rate limit
-// and no scan data passes through our server.
+// Reads public SSH keys from the GitHub REST API (3 requests per check).
+
+import { fetchJson, PAGE_SIZE, ScanError, type AccountScan } from "./scan";
 
 const API = "https://api.github.com";
 
@@ -9,59 +9,44 @@ const USERNAME = /^[a-z\d](?:[a-z\d]|-(?=[a-z\d])){0,38}$/i;
 
 export const isValidUsername = (name: string) => USERNAME.test(name);
 
-export interface GitHubUser {
+interface GitHubUser {
   login: string;
   name: string | null;
   avatar_url: string;
   html_url: string;
 }
 
-export interface GitHubKey {
+interface GitHubKey {
   id: number;
   key: string;
 }
 
-export interface GitHubScan {
-  user: GitHubUser;
-  authKeys: GitHubKey[];
-  signingKeys: GitHubKey[];
+function rateLimitMessage(res: Response): string | undefined {
+  if ((res.status !== 403 && res.status !== 429) || res.headers.get("x-ratelimit-remaining") !== "0") return undefined;
+  const reset = Number(res.headers.get("x-ratelimit-reset"));
+  const when = reset ? ` Try again after ${new Date(reset * 1000).toLocaleTimeString()}.` : "";
+  return `GitHub allows 60 requests per hour from your network, and that limit is used up. Each check uses 3 requests.${when}`;
 }
 
-export type ScanErrorKind = "invalid" | "not-found" | "rate-limit" | "network" | "api";
+const get = <T>(path: string) =>
+  fetchJson<T>(API + path, { service: "GitHub", headers: { Accept: "application/vnd.github+json" }, rateLimitMessage });
 
-export class ScanError extends Error {
-  constructor(
-    readonly kind: ScanErrorKind,
-    message: string,
-  ) {
-    super(message);
-  }
-}
-
-async function get<T>(path: string): Promise<T> {
-  let res: Response;
-  try {
-    res = await fetch(API + path, { headers: { Accept: "application/vnd.github+json" } });
-  } catch {
-    throw new ScanError("network", "Could not reach GitHub. Check your connection and try again.");
-  }
-  if (res.ok) return res.json() as Promise<T>;
-  if (res.status === 404) throw new ScanError("not-found", "No GitHub user exists with that username.");
-  if ((res.status === 403 || res.status === 429) && res.headers.get("x-ratelimit-remaining") === "0") {
-    const reset = Number(res.headers.get("x-ratelimit-reset"));
-    const when = reset ? ` Try again after ${new Date(reset * 1000).toLocaleTimeString()}.` : "";
-    throw new ScanError("rate-limit", `GitHub allows 60 requests per hour from your network, and that limit is used up. Each check uses 3 requests.${when}`);
-  }
-  throw new ScanError("api", `GitHub returned an error (HTTP ${res.status}). Try again later.`);
-}
-
-export async function scanGitHubUser(username: string): Promise<GitHubScan> {
+export async function scanGitHubUser(username: string): Promise<AccountScan> {
   if (!isValidUsername(username)) throw new ScanError("invalid", "That is not a valid GitHub username.");
   const u = encodeURIComponent(username);
   const [user, authKeys, signingKeys] = await Promise.all([
     get<GitHubUser>(`/users/${u}`),
-    get<GitHubKey[]>(`/users/${u}/keys?per_page=100`),
-    get<GitHubKey[]>(`/users/${u}/ssh_signing_keys?per_page=100`),
+    get<GitHubKey[]>(`/users/${u}/keys?per_page=${PAGE_SIZE}`),
+    get<GitHubKey[]>(`/users/${u}/ssh_signing_keys?per_page=${PAGE_SIZE}`),
   ]);
-  return { user, authKeys, signingKeys };
+  const avatar = new URL(user.avatar_url);
+  avatar.searchParams.set("s", "160");
+  return {
+    user: { login: user.login, name: user.name, avatarUrl: avatar.href, profileUrl: user.html_url },
+    keys: [
+      ...authKeys.map((k) => ({ key: k.key, use: "Authentication" as const })),
+      ...signingKeys.map((k) => ({ key: k.key, use: "Signing" as const })),
+    ],
+    truncated: authKeys.length >= PAGE_SIZE || signingKeys.length >= PAGE_SIZE,
+  };
 }
