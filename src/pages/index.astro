@@ -10,7 +10,7 @@ import { CIRG } from "../data/awareness";
 const jsonLd = {
   "@context": "https://schema.org",
   "@graph": [
-    { "@type": "WebSite", "@id": `${SITE.url}/#website`, name: SITE.name, url: `${SITE.url}/`, description: SITE.description, inLanguage: "en" },
+    { "@type": "WebSite", "@id": `${SITE.url}/#website`, name: SITE.name, url: `${SITE.url}/`, description: SITE.description, inLanguage: "en", sameAs: [SITE.repo] },
     {
       "@type": "WebApplication",
       name: SITE.name,
@@ -19,6 +19,7 @@ const jsonLd = {
       applicationCategory: "SecurityApplication",
       operatingSystem: "Any (web browser)",
       isAccessibleForFree: true,
+      sameAs: [SITE.repo],
       offers: { "@type": "Offer", price: "0", priceCurrency: "USD" },
       featureList: [
         "Check public GitHub SSH keys for quantum-vulnerable algorithms",

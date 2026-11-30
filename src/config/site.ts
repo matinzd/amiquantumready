@@ -6,4 +6,5 @@ export const SITE = {
   description:
     "Free post-quantum readiness check. Find RSA, ECDSA and Ed25519 keys on your GitHub account that a future quantum computer could break.",
   url: "https://amiquantumready.org",
+  repo: "https://github.com/matinzd/amiquantumready",
 };
