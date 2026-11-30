@@ -75,16 +75,32 @@ const checks = [
         Before a page view leaves your browser, our code removes everything after the <code class="font-mono text-sm">?</code>{" "}
         in the address. That part holds the username or domain you check, so it never reaches Vercel's analytics.
       </p>
+    </section>
+
+    <section id="opt-out" class="scroll-mt-6">
+      <h2 class="text-xl font-bold tracking-tight text-slate-900">Opt out</h2>
       <p class="mt-3">
-        Content blockers can block the analytics script. The site works the same without it.
+        You can turn off page-view statistics in this browser. We save your choice in this browser's local storage, so
+        it stays until you clear the site's data. If your browser sends a Global Privacy Control signal, we already count
+        nothing. The site works the same either way.
       </p>
+      <div class="mt-4 flex flex-wrap items-center gap-4">
+        <button
+          id="analytics-toggle"
+          type="button"
+          class="rounded-lg bg-accent-strong px-4 py-2 font-semibold text-white hover:bg-slate-700"
+        >
+          Opt out
+        </button>
+        <p id="analytics-status" role="status" class="text-sm text-slate-600"></p>
+      </div>
     </section>
 
     <section>
       <h2 class="text-xl font-bold tracking-tight text-slate-900">What we do not collect</h2>
       <ul class="mt-3 list-disc space-y-1 pl-6">
         <li>Your check results, or the usernames and domains you enter</li>
-        <li>Cookies, local storage or any other data saved in your browser</li>
+        <li>Cookies, local storage or any other data saved in your browser, except your opt-out choice if you make one</li>
         <li>Accounts, sign-ins, email addresses or names</li>
         <li>Advertising or cross-site tracking. We do not sell or share data.</li>
       </ul>
@@ -156,3 +172,42 @@ const checks = [
     </section>
   </article>
 </Layout>
+
+<script>
+  // Same key as webAnalyticsBeforeSend in src/layouts/Layout.astro.
+  const KEY = "analytics-opt-out";
+  const button = document.getElementById("analytics-toggle") as HTMLButtonElement;
+  const status = document.getElementById("analytics-status") as HTMLParagraphElement;
+
+  function optedOut(): boolean {
+    try {
+      return localStorage.getItem(KEY) === "1";
+    } catch {
+      return false;
+    }
+  }
+
+  function render() {
+    const gpc = (navigator as Navigator & { globalPrivacyControl?: boolean }).globalPrivacyControl === true;
+    button.hidden = gpc;
+    button.textContent = optedOut() ? "Turn statistics back on" : "Opt out";
+    status.textContent = gpc
+      ? "Your browser sends Global Privacy Control, so statistics are off."
+      : optedOut()
+        ? "Statistics are off in this browser."
+        : "Statistics are on in this browser.";
+  }
+
+  button.addEventListener("click", () => {
+    try {
+      if (optedOut()) localStorage.removeItem(KEY);
+      else localStorage.setItem(KEY, "1");
+    } catch {
+      status.textContent = "Your browser blocks local storage, so we cannot save this choice.";
+      return;
+    }
+    render();
+  });
+
+  render();
+</script>
