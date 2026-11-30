@@ -7,6 +7,7 @@ import { CIRG } from "../data/awareness";
 import Logo from "../components/Logo.astro";
 import Analytics from "@vercel/analytics/astro";
 import { GITHUB_LOGO } from "../data/logos";
+import { SERVICES, serviceHref } from "../data/services";
 
 interface Props {
   title?: string;
@@ -19,6 +20,7 @@ interface Props {
 const { title, description = SITE.description, noindex = false, jsonLd } = Astro.props;
 const ogImage = new URL("/og-image.png", Astro.site);
 const canonical = new URL(Astro.url.pathname, Astro.site);
+const checks = SERVICES.filter((s) => s.status === "available");
 const fullTitle = title ? `${title} · ${SITE.name}` : `${SITE.name} · Free post-quantum readiness check`;
 ---
 
@@ -87,36 +89,54 @@ const fullTitle = title ? `${title} · ${SITE.name}` : `${SITE.name} · Free pos
       <slot />
     </main>
 
-    <footer class="border-t border-slate-200 bg-white">
-      <div class="mx-auto grid max-w-6xl gap-6 px-4 py-10 text-sm text-slate-600 sm:grid-cols-2 sm:px-6 lg:grid-cols-4">
-        <div>
-          <p class="font-semibold text-slate-900">{SITE.name}</p>
-          <p class="mt-1">{SITE.tagline}</p>
-          <p class="mt-1 font-mono text-xs text-slate-500">{SITE.domain}</p>
-        </div>
-        <div>
-          <p class="font-semibold text-slate-900">Privacy</p>
-          <p class="mt-1">
-            No accounts, no cookies, no database. Scans run in your browser against public data, and results are never
-            stored. We count page views without cookies.
-          </p>
-          <a href="/privacy/" class="mt-1 inline-block font-medium text-slate-900 underline underline-offset-2">
-            Privacy policy →
+    <footer class="border-t border-slate-200 bg-white text-sm text-slate-600">
+      <div class="mx-auto grid max-w-6xl grid-cols-2 gap-8 px-4 py-12 sm:px-6 lg:grid-cols-[2fr_1fr_1fr_1.5fr]">
+        <div class="col-span-2 lg:col-span-1">
+          <a href="/" class="flex items-center gap-2 font-bold text-slate-900">
+            <Logo size={28} class="rounded-md" />
+            {SITE.name}
           </a>
+          <p class="mt-3 max-w-xs">{SITE.tagline}</p>
+          <ul class="mt-4 flex flex-wrap gap-2 text-xs font-medium text-slate-700">
+            <li class="rounded-full bg-slate-100 px-2.5 py-1">No accounts</li>
+            <li class="rounded-full bg-slate-100 px-2.5 py-1">No cookies</li>
+            <li class="rounded-full bg-slate-100 px-2.5 py-1">Results never stored</li>
+          </ul>
         </div>
         <div>
-          <p class="font-semibold text-slate-900">Open source</p>
-          <p class="mt-1">Read the code, check our privacy claims, or help build the next check.</p>
-          <a href={SITE.repo} rel="noopener" class="mt-1 inline-block font-medium text-slate-900 underline underline-offset-2">
-            View on GitHub →
-          </a>
+          <p class="font-semibold text-slate-900">Checks</p>
+          <ul class="mt-3 space-y-2">
+            {
+              checks.map((s) => (
+                <li>
+                  <a href={serviceHref(s)} class="hover:text-slate-900 hover:underline">
+                    {s.name}
+                  </a>
+                </li>
+              ))
+            }
+          </ul>
         </div>
         <div>
+          <p class="font-semibold text-slate-900">Project</p>
+          <ul class="mt-3 space-y-2">
+            <li><a href={SITE.repo} rel="noopener" class="hover:text-slate-900 hover:underline">Source code</a></li>
+            <li><a href={`${SITE.repo}/issues`} rel="noopener" class="hover:text-slate-900 hover:underline">Report an issue</a></li>
+            <li><a href="/privacy/" class="hover:text-slate-900 hover:underline">Privacy policy</a></li>
+          </ul>
+        </div>
+        <div class="col-span-2 lg:col-span-1">
           <p class="font-semibold text-slate-900">Stay informed</p>
-          <p class="mt-1">
-            Follow the <a href={CIRG.url} class="font-medium text-accent-strong underline" rel="noopener">{CIRG.name}</a> for
-            verified news on cryptanalysis.
+          <p class="mt-3">
+            Follow the <a href={CIRG.url} class="font-medium text-slate-900 underline underline-offset-2" rel="noopener">{CIRG.name}</a>{" "}
+            for verified news on cryptanalysis.
           </p>
+        </div>
+      </div>
+      <div class="border-t border-slate-200">
+        <div class="mx-auto flex max-w-6xl flex-col gap-2 px-4 py-5 text-xs text-slate-500 sm:flex-row sm:items-center sm:justify-between sm:px-6">
+          <p>Scans run in your browser against public data. Page views are counted without cookies.</p>
+          <p class="font-mono">{SITE.domain}</p>
         </div>
       </div>
     </footer>
