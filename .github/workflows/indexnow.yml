@@ -1,0 +1,44 @@
+# Tells IndexNow search engines (Bing, Yandex, Naver, Seznam, Yep) about the
+# site's pages after each successful production deploy on Vercel.
+#
+# Vercel reports each deploy as a commit status named "Vercel". This workflow
+# runs when that status turns "success" on a commit on main.
+name: IndexNow
+
+on:
+  status:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: indexnow
+  cancel-in-progress: true
+
+jobs:
+  submit:
+    if: >-
+      github.event_name == 'workflow_dispatch' ||
+      (github.event.context == 'Vercel' &&
+       github.event.state == 'success' &&
+       contains(github.event.branches.*.name, 'main'))
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: ${{ github.event.sha || github.sha }}
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 24
+          cache: npm
+
+      - run: npm ci
+
+      # Builds the sitemap that lists the pages to submit.
+      - run: npm run build
+
+      # Checks that the key file is live, then submits every URL in the sitemap.
+      - run: npm run indexnow
