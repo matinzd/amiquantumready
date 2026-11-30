@@ -55,8 +55,16 @@ const fullTitle = title ? `${title} · ${SITE.name}` : `${SITE.name} · Free pos
     <title>{fullTitle}</title>
     <script is:inline>
       // Vercel Web Analytics sends the full page URL. Remove the query string (it holds the checked username or
-      // domain, ?q=) and the hash before a page view leaves the browser. This runs before the analytics script loads.
-      window.webAnalyticsBeforeSend = (event) => ({ ...event, url: event.url.split(/[?#]/)[0] });
+      // domain, ?q=) and the hash before a page view leaves the browser. Send nothing if the visitor opted out on
+      // /privacy/ (same storage key there) or the browser sends Global Privacy Control. This runs before the
+      // analytics script loads.
+      window.webAnalyticsBeforeSend = (event) => {
+        let optedOut = navigator.globalPrivacyControl === true;
+        try {
+          optedOut ||= localStorage.getItem("analytics-opt-out") === "1";
+        } catch {}
+        return optedOut ? null : { ...event, url: event.url.split(/[?#]/)[0] };
+      };
     </script>
   </head>
   <body class="flex min-h-screen flex-col font-sans antialiased">

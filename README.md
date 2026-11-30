@@ -78,7 +78,7 @@ The name and domain appear in several places:
 ## Deployment and search engines
 
 - The site is static (output in `dist/`) and runs on Vercel, which deploys every push to `main`.
-- Vercel Web Analytics counts page views without cookies. It is turned on in the Vercel dashboard and loaded by `<Analytics />` in `src/layouts/Layout.astro`. A `beforeSend` filter removes the query string, so the checked username or domain never reaches Vercel. Don't add custom events that carry personal data.
+- Vercel Web Analytics counts page views without cookies. It is turned on in the Vercel dashboard and loaded by `<Analytics />` in `src/layouts/Layout.astro`. A `beforeSend` filter removes the query string, so the checked username or domain never reaches Vercel. The same filter sends nothing when the visitor opted out on `/privacy/` (`localStorage["analytics-opt-out"]`) or the browser sends Global Privacy Control. Don't add custom events that carry personal data.
 - Submit `https://amiquantumready.org/sitemap-index.xml` in Google Search Console and Bing Webmaster Tools.
 - IndexNow (Bing, Yandex, Naver and others) is notified automatically: `.github/workflows/indexnow.yml` runs `npm run indexnow` when Vercel reports a successful deploy of `main`. You can also run it from the Actions tab, or locally with `npm run indexnow` (`-- --dry-run` shows what it sends). The key file is `public/<key>.txt`.
 - Check the link preview with a social card validator.
