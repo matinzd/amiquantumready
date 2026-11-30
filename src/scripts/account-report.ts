@@ -12,7 +12,7 @@ import { badge, el, richText, section, SEV_STYLE, show, stat } from "./ui";
 import { fingerprint, parseSshPublicKey, type ParsedKey } from "../lib/ssh/parse";
 
 const HEADLINE: Record<Severity, string> = {
-  high: "Keys on this account are weak today",
+  high: "Keys on this account are weak or deprecated",
   moderate: "Quantum-vulnerable keys found",
   info: "Nothing urgent found",
   none: "No public SSH keys found",

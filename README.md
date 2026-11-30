@@ -17,7 +17,7 @@ Live site: https://amiquantumready.org
 
 | Rating | Meaning | Examples |
 | --- | --- | --- |
-| High | Weak against attacks that exist today | DSA, RSA below 2048 bits |
+| High | Weak or deprecated today | DSA, RSA below 2048 bits (no longer approved by NIST for new signatures) |
 | Moderate | Not broken today; a large future quantum computer could break it | RSA 2048+, ECDSA, Ed25519 (including security keys) |
 | Informational | Context, no action needed now | Unknown key types, hardware keys, post-quantum key exchange note |
 | No findings | Nothing to assess | Account has no public SSH keys |

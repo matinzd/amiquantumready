@@ -1,7 +1,9 @@
 // Turns parsed keys into findings. Pure functions, no I/O.
 //
 // Severity model:
-//   high      Weak against attacks that exist today (DSA, RSA below 2048 bits).
+//   high      Weak or deprecated today (DSA, RSA below 2048 bits). Source for
+//             RSA: NIST no longer approves 1024- and 1536-bit RSA for signature
+//             generation (csrc.nist.gov CAVP validation notes, SP 800-131A).
 //   moderate  Not broken today, but a large future quantum computer running
 //             Shor's algorithm could recover the private key. This covers every
 //             RSA, ECDSA and Ed25519 key, because no code host accepts a
@@ -69,10 +71,10 @@ export function assessKey(key: ParsedKey, platform: Platform): KeyAssessment {
   const bits = key.bits ?? 0;
 
   if (key.family === "dsa") {
-    return { severity: "high", algorithm, summary: "DSA is deprecated and weak against attacks that exist today." };
+    return { severity: "high", algorithm, summary: "DSA is deprecated, and recent versions of OpenSSH no longer support it." };
   }
   if (key.family === "rsa" && bits < 2048) {
-    return { severity: "high", algorithm, summary: "RSA below 2048 bits is weak against attacks that exist today." };
+    return { severity: "high", algorithm, summary: "RSA below 2048 bits is deprecated: NIST no longer approves it for new signatures." };
   }
   const min = platform.rsaMinimum?.bits;
   if (key.family === "rsa" && min && bits < min) {
@@ -160,7 +162,7 @@ export function buildReport(
     findings.push({
       severity: "high",
       title: "DSA keys found",
-      detail: "DSA keys are deprecated and weak today. Recent versions of OpenSSH no longer support them.",
+      detail: "DSA keys are deprecated, and recent versions of OpenSSH no longer support them.",
       count: dsa,
     });
   }
@@ -168,7 +170,7 @@ export function buildReport(
     findings.push({
       severity: "high",
       title: "RSA keys below 2048 bits",
-      detail: "These keys are too short to be safe against attacks that exist today, before any quantum computer.",
+      detail: "NIST no longer approves RSA keys below 2048 bits for new signatures. They have a much smaller safety margin than longer keys, even before any quantum computer.",
       count: weakRsa,
     });
   }
