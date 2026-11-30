@@ -13,6 +13,12 @@
   --color-sev-none: #059669;
 }
 
+/* Short pages have no scrollbar. Reserve its space so the centered header does
+   not move sideways between short and long pages on systems with classic scrollbars. */
+html {
+  scrollbar-gutter: stable;
+}
+
 body {
   background: #f6f7f9;
   color: #0f172a;
@@ -22,12 +28,26 @@ body {
    states live only in keyframes, so content stays visible if an animation
    does not run. */
 @media (prefers-reduced-motion: no-preference) {
+  /* Links to a section on the same page (header nav on the home page) scroll smoothly. */
+  html {
+    scroll-behavior: smooth;
+  }
+
   /* Native cross-page transitions. The header stays in place while the page changes. */
   @view-transition {
     navigation: auto;
   }
   header {
     view-transition-name: site-header;
+  }
+  /* No crossfade of the page itself: it showed the old and new headings on top of
+     each other at different sizes. The new page appears at once and its own
+     entrance animations (.stagger) play. */
+  ::view-transition-old(root) {
+    display: none;
+  }
+  ::view-transition-new(root) {
+    animation: none;
   }
 
   @keyframes fade-up {
