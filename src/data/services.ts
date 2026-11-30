@@ -1,5 +1,7 @@
 // Service registry. To add a service: add an entry here. To make it work:
 // set status to "available" and add a page at src/pages/check/<id>.astro.
+
+import { GITHUB_LOGO, GITLAB_LOGO, type Logo } from "./logos";
 // Every "coming-soon" entry gets a placeholder page automatically.
 
 export type ServiceStatus = "available" | "coming-soon";
@@ -16,6 +18,8 @@ export interface Service {
   checks: string[];
   /** SVG path data for a 24x24 outline icon. */
   icon: string;
+  /** Brand mark shown instead of `icon` for a named platform. */
+  logo?: Logo;
 }
 
 export const SERVICES: Service[] = [
@@ -28,6 +32,7 @@ export const SERVICES: Service[] = [
     placeholder: "octocat",
     checks: ["Public SSH authentication keys", "Public SSH signing keys", "Algorithms and RSA key sizes"],
     icon: "M6 3v12M18 9a3 3 0 1 0 0-6 3 3 0 0 0 0 6Zm0 0a9 9 0 0 1-9 9m-3 3a3 3 0 1 0 0-6 3 3 0 0 0 0 6Z",
+    logo: GITHUB_LOGO,
   },
   {
     id: "gitlab",
@@ -38,6 +43,7 @@ export const SERVICES: Service[] = [
     placeholder: "your-username",
     checks: ["Public SSH keys on gitlab.com", "Whether each key is used to sign in, to sign commits, or both", "Algorithms, RSA key sizes and expired keys"],
     icon: "M18 21a3 3 0 1 0 0-6 3 3 0 0 0 0 6ZM6 9a3 3 0 1 0 0-6 3 3 0 0 0 0 6Zm0 0v12m0-12a9 9 0 0 0 9 9",
+    logo: GITLAB_LOGO,
   },
   {
     id: "websites",
