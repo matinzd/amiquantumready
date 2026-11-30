@@ -1,7 +1,8 @@
 // Small DOM helpers shared by the client-side reports. All text is inserted
 // with text nodes, never as HTML, so API data cannot inject markup.
 
-import { SEVERITY_LABEL, type Severity } from "../lib/assess";
+import { SEVERITY_LABEL, SEVERITY_ORDER, type Finding, type Severity } from "../lib/assess";
+import { assessPgpKey, parsePgpKeys, pgpKeyLabel, type PgpKey } from "../lib/openpgp";
 
 export type Child = Node | string | null | false | undefined;
 
@@ -47,4 +48,90 @@ export function show(id: "idle" | "loading" | "error" | "report") {
     const node = document.getElementById(`state-${s}`);
     if (node) node.hidden = s !== id;
   }
+}
+
+
+/** Findings as cards, most severe first. */
+export function findingCards(findings: Finding[]): HTMLElement {
+  return el(
+    "div",
+    "mt-3 space-y-3",
+    ...[...findings]
+      .sort((a, b) => SEVERITY_ORDER.indexOf(a.severity) - SEVERITY_ORDER.indexOf(b.severity))
+      .map((f) =>
+        el(
+          "article",
+          "rounded-xl border border-slate-200 bg-white p-5",
+          el(
+            "div",
+            "flex flex-wrap items-center gap-2",
+            badge(f.severity),
+            el("h3", "font-semibold", f.title),
+            f.count > 0 && el("span", "text-sm text-slate-500", `${f.count} key${f.count === 1 ? "" : "s"}`),
+          ),
+          el("p", "mt-2 text-sm leading-relaxed text-slate-700", ...richText(f.detail)),
+        ),
+      ),
+  );
+}
+
+export function recommendationList(items: string[]): HTMLElement {
+  return el(
+    "ol",
+    "mt-3 list-decimal space-y-2 rounded-xl border border-slate-200 bg-white p-5 pl-10 text-sm leading-relaxed text-slate-700",
+    ...[...new Set(items)].map((r) => el("li", "", ...richText(r))),
+  );
+}
+
+/** A certificate: one primary key with its subkeys. */
+export interface PgpCert {
+  keys: PgpKey[];
+  inactive: boolean;
+}
+
+/** Parses armored keys into certificates, counting the ones that fail to parse. */
+export async function readCerts(entries: { armored: string | null; inactive?: boolean }[]) {
+  const certs: PgpCert[] = [];
+  let unreadable = 0;
+  for (const e of entries) {
+    try {
+      if (!e.armored) throw new Error("No key data");
+      certs.push({ keys: await parsePgpKeys(e.armored), inactive: e.inactive ?? false });
+    } catch {
+      unreadable++;
+    }
+  }
+  return { certs, unreadable };
+}
+
+export function pgpTable(certs: PgpCert[]): HTMLElement {
+  return el(
+    "div",
+    "mt-3 overflow-x-auto rounded-xl border border-slate-200 bg-white",
+    el(
+      "table",
+      "w-full text-left text-sm",
+      el("thead", "bg-slate-50 text-slate-500", el("tr", "", ...["Key ID", "Type", "Algorithm", "Rating"].map((h) => el("th", "px-4 py-2 font-medium", h)))),
+      el(
+        "tbody",
+        "divide-y divide-slate-100",
+        ...certs.flatMap((c) =>
+          c.keys.map((k) => {
+            const a = assessPgpKey(k);
+            const rating = c.inactive
+              ? [el("span", "rounded-full bg-slate-100 px-2.5 py-0.5 text-xs font-semibold text-slate-600", "Expired or revoked"), el("p", "mt-1 min-w-48 text-xs text-slate-500", "Can no longer be used. Not rated.")]
+              : [badge(a.severity), el("p", "mt-1 min-w-48 text-xs text-slate-500", a.summary)];
+            return el(
+              "tr",
+              "align-top",
+              el("td", "px-4 py-3 font-mono text-xs text-slate-600", k.keyId),
+              el("td", "px-4 py-3 whitespace-nowrap text-slate-600", k.primary ? "Primary key" : "Subkey"),
+              el("td", "px-4 py-3 font-medium", pgpKeyLabel(k)),
+              el("td", "px-4 py-3", ...rating),
+            );
+          }),
+        ),
+      ),
+    ),
+  );
 }

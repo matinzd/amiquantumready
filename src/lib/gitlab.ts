@@ -1,4 +1,4 @@
-// Reads public SSH keys from the gitlab.com REST API (2 requests per check).
+// Reads public SSH and GPG keys from the gitlab.com REST API (3 requests per check).
 // Self-managed GitLab servers are not covered.
 
 import { fetchJson, PAGE_SIZE, ScanError, type AccountKey, type AccountScan } from "./scan";
@@ -11,6 +11,7 @@ export const isValidGitLabUsername = (name: string) =>
   /^[a-z\d_][a-z\d_.-]{0,254}$/i.test(name) && !/(\.|\.git|\.atom)$/i.test(name);
 
 interface GitLabUser {
+  id: number;
   username: string;
   name: string | null;
   avatar_url: string | null;
@@ -35,15 +36,17 @@ function toKeys(k: GitLabKey, now: Date): AccountKey[] {
 export async function scanGitLabUser(username: string, now = new Date()): Promise<AccountScan> {
   if (!isValidGitLabUsername(username)) throw new ScanError("invalid", "That is not a valid GitLab username.");
   const u = encodeURIComponent(username);
-  const [users, keys] = await Promise.all([
-    get<GitLabUser[]>(`/users?username=${u}`),
-    get<GitLabKey[]>(`/users/${u}/keys?per_page=${PAGE_SIZE}`),
-  ]);
-  const user = users[0];
+  // The GPG key endpoint needs the numeric user ID, so look the user up first.
+  const user = (await get<GitLabUser[]>(`/users?username=${u}`))[0];
   if (!user) throw new ScanError("not-found", "No GitLab user exists with that username.");
+  const [keys, gpgKeys] = await Promise.all([
+    get<GitLabKey[]>(`/users/${u}/keys?per_page=${PAGE_SIZE}`),
+    get<{ key: string }[]>(`/users/${user.id}/gpg_keys?per_page=${PAGE_SIZE}`),
+  ]);
   return {
     user: { login: user.username, name: user.name, avatarUrl: user.avatar_url, profileUrl: user.web_url },
     keys: keys.flatMap((k) => toKeys(k, now)),
-    truncated: keys.length >= PAGE_SIZE,
+    gpgKeys: gpgKeys.map((k) => ({ armored: k.key })),
+    truncated: keys.length >= PAGE_SIZE || gpgKeys.length >= PAGE_SIZE,
   };
 }

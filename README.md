@@ -2,7 +2,7 @@
 
 Check if your digital footprint is ready for quantum computers.
 
-The site reads public data about your online accounts, identifies the cryptographic algorithms in use, and tells you which ones a future quantum computer could break. Working checks: **GitHub** and **GitLab.com** (public SSH keys of any user), **domains** (DNSSEC signing algorithms, via Google Public DNS), and **your browser** (whether its HTTPS connections use post-quantum key exchange, via Cloudflare Research's public test endpoint).
+The site reads public data about your online accounts, identifies the cryptographic algorithms in use, and tells you which ones a future quantum computer could break. Working checks: **GitHub** and **GitLab.com** (public SSH and GPG keys of any user), **email** (the PGP key published on keys.openpgp.org), **domains** (DNSSEC signing algorithms, via Google Public DNS), and **your browser** (whether its HTTPS connections use post-quantum key exchange, via Cloudflare Research's public test endpoint).
 
 Live site: https://amiquantumready.org
 

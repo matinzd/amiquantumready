@@ -1,0 +1,116 @@
+{
+  "brainpool.asc": [
+    {
+      "primary": true,
+      "algorithm": 19,
+      "bits": 256,
+      "keyId": "25BC9FA2F5C11021",
+      "curve": "brainpoolP256r1"
+    }
+  ],
+  "dsa.asc": [
+    {
+      "primary": true,
+      "algorithm": 17,
+      "bits": 2048,
+      "keyId": "5E729BFD8996AC34",
+      "curve": null
+    },
+    {
+      "primary": false,
+      "algorithm": 16,
+      "bits": 2048,
+      "keyId": "51CB653E5133D201",
+      "curve": null
+    }
+  ],
+  "ed25519.asc": [
+    {
+      "primary": true,
+      "algorithm": 22,
+      "bits": 255,
+      "keyId": "19087C6EE1DBA047",
+      "curve": "ed25519"
+    },
+    {
+      "primary": false,
+      "algorithm": 18,
+      "bits": 255,
+      "keyId": "C91ECB91643AB08C",
+      "curve": "cv25519"
+    },
+    {
+      "primary": false,
+      "algorithm": 8,
+      "bits": 768,
+      "keyId": "23DF7C05513B2107",
+      "curve": "ky768_cv25519"
+    }
+  ],
+  "nistp256.asc": [
+    {
+      "primary": true,
+      "algorithm": 19,
+      "bits": 256,
+      "keyId": "5F6A97297EB78390",
+      "curve": "nistp256"
+    },
+    {
+      "primary": false,
+      "algorithm": 18,
+      "bits": 256,
+      "keyId": "2D2A470EC523A5D3",
+      "curve": "nistp256"
+    }
+  ],
+  "pqc.asc": [
+    {
+      "primary": true,
+      "algorithm": 19,
+      "bits": 384,
+      "keyId": "8AFCA1D2783FA23A",
+      "curve": "brainpoolP384r1"
+    },
+    {
+      "primary": false,
+      "algorithm": 8,
+      "bits": 768,
+      "keyId": "902C4E5E12CF1FB5",
+      "curve": "ky768_bp256"
+    }
+  ],
+  "rsa1024.asc": [
+    {
+      "primary": true,
+      "algorithm": 1,
+      "bits": 1024,
+      "keyId": "4C90AE7EC047372E",
+      "curve": null
+    }
+  ],
+  "rsa2048.asc": [
+    {
+      "primary": true,
+      "algorithm": 1,
+      "bits": 2048,
+      "keyId": "CE4D46C76B397931",
+      "curve": null
+    },
+    {
+      "primary": false,
+      "algorithm": 1,
+      "bits": 2048,
+      "keyId": "132A2D5373A619A3",
+      "curve": null
+    }
+  ],
+  "rsa3072.asc": [
+    {
+      "primary": true,
+      "algorithm": 1,
+      "bits": 3072,
+      "keyId": "93701228A0FBD17B",
+      "curve": null
+    }
+  ]
+}

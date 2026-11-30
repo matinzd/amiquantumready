@@ -28,7 +28,7 @@ export const GITHUB: Platform = {
   rsaMinimum: { bits: 3072, since: "October 14, 2026" },
   pqKex: ["sntrup761x25519-sha512", "mlkem768x25519-sha256"],
   checked: "November 2026",
-  limitNote: "GitHub allows about 20 checks per hour from one network.",
+  limitNote: "GitHub allows about 15 checks per hour from one network.",
 };
 
 // Sources: docs.gitlab.com/user/ssh (supported key types, settings path)

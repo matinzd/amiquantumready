@@ -13,9 +13,17 @@ export interface AccountKey {
   expired?: boolean;
 }
 
+export interface GpgKeyEntry {
+  /** ASCII-armored public key, or null when the host returned none. */
+  armored: string | null;
+  /** True when the host says the key has expired or was revoked. */
+  inactive?: boolean;
+}
+
 export interface AccountScan {
   user: { login: string; name: string | null; avatarUrl: string | null; profileUrl: string };
   keys: AccountKey[];
+  gpgKeys: GpgKeyEntry[];
   /** True when a key list was full, so some keys may be missing. */
   truncated: boolean;
 }

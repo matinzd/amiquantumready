@@ -1,6 +1,7 @@
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { scanGitHubUser } from "../src/lib/github";
 import { isValidGitLabUsername, scanGitLabUser } from "../src/lib/gitlab";
+import { lookupEmailKey } from "../src/lib/keyserver";
 import { ScanError } from "../src/lib/scan";
 
 type Route = { status?: number; body?: unknown; headers?: Record<string, string> };
@@ -39,14 +40,23 @@ describe("scanGitHubUser", () => {
       "/users/octo": { body: user },
       "/users/octo/keys": { body: [{ id: 1, key: ED }] },
       "/users/octo/ssh_signing_keys": { body: [{ id: 2, key: RSA }] },
+      "/users/octo/gpg_keys": {
+        body: [
+          { raw_key: "ARMORED-1", expires_at: null, revoked: false },
+          { raw_key: "ARMORED-2", expires_at: "2024-01-01T00:00:00Z", revoked: false },
+          { raw_key: "ARMORED-3", expires_at: null, revoked: true },
+          { raw_key: null, expires_at: null, revoked: false },
+        ],
+      },
     });
-    const scan = await scanGitHubUser("octo");
+    const scan = await scanGitHubUser("octo", new Date("2026-11-30T00:00:00Z"));
     expect(scan.keys).toEqual([
       { key: ED, use: "Authentication" },
       { key: RSA, use: "Signing" },
     ]);
     expect(scan.user).toEqual({ login: "octo", name: "Octo Cat", avatarUrl: "https://avatars.githubusercontent.com/u/1?v=4&s=160", profileUrl: "https://github.com/octo" });
     expect(scan.truncated).toBe(false);
+    expect(scan.gpgKeys).toEqual([{ armored: "ARMORED-1" }, { armored: "ARMORED-2", inactive: true }, { armored: "ARMORED-3", inactive: true }, { armored: null }]);
   });
 
   it("flags a full page of keys as truncated", async () => {
@@ -54,6 +64,7 @@ describe("scanGitHubUser", () => {
       "/users/octo": { body: user },
       "/users/octo/keys": { body: Array.from({ length: 100 }, (_, i) => ({ id: i, key: ED })) },
       "/users/octo/ssh_signing_keys": { body: [] },
+      "/users/octo/gpg_keys": { body: [] },
     });
     expect((await scanGitHubUser("octo")).truncated).toBe(true);
   });
@@ -100,6 +111,7 @@ describe("scanGitLabUser", () => {
           { key: ED, usage_type: "auth", expires_at: "2027-01-01T00:00:00.000Z" },
         ],
       },
+      "/users/1/gpg_keys": { body: [{ id: 9, key: "ARMORED" }] },
     });
     const scan = await scanGitLabUser("fox", now);
     expect(scan.keys).toEqual([
@@ -109,12 +121,15 @@ describe("scanGitLabUser", () => {
       { key: ED, use: "Authentication" },
     ]);
     expect(scan.user).toEqual({ login: "fox", name: "Fox", avatarUrl: null, profileUrl: "https://gitlab.com/fox" });
+    expect(scan.gpgKeys).toEqual([{ armored: "ARMORED" }]);
   });
 
   it("asks for 100 keys per page", async () => {
-    const fetch = mockFetch({ "/users?username=fox": { body: [user] }, "/users/fox/keys": { body: [] } });
+    const fetch = mockFetch({ "/users?username=fox": { body: [user] }, "/users/fox/keys": { body: [] }, "/users/1/gpg_keys": { body: [] } });
     await scanGitLabUser("fox", now);
-    expect(fetch.mock.calls.map((c) => c[0])).toContain("https://gitlab.com/api/v4/users/fox/keys?per_page=100");
+    const urls = fetch.mock.calls.map((c) => c[0]);
+    expect(urls).toContain("https://gitlab.com/api/v4/users/fox/keys?per_page=100");
+    expect(urls).toContain("https://gitlab.com/api/v4/users/1/gpg_keys?per_page=100");
   });
 
   it("reports unknown users from an empty lookup", async () => {
@@ -122,10 +137,11 @@ describe("scanGitLabUser", () => {
     await expectError(scanGitLabUser("nobody", now), "not-found");
   });
 
-  it("reports unknown users from a 404 on keys", async () => {
-    mockFetch({ "/users?username=": { body: [] }, "/keys": { status: 404, body: { message: "404 User Not Found" } } });
+  it("does not request keys for an unknown user", async () => {
+    const fetch = mockFetch({ "/users?username=": { body: [] } });
     const e = await expectError(scanGitLabUser("nobody", now), "not-found");
     expect(e.message).toMatch(/GitLab/);
+    expect(fetch).toHaveBeenCalledTimes(1);
   });
 
   it("reports the rate limit on 429", async () => {
@@ -138,4 +154,23 @@ describe("scanGitLabUser", () => {
   it.each(["", "-lead", "trail.", "repo.git", "feed.atom", "a b", "a/b", "../x"])("rejects %s", (u) =>
     expect(isValidGitLabUsername(u)).toBe(false),
   );
+});
+
+describe("lookupEmailKey", () => {
+  it("returns the armored key", async () => {
+    const fetch = mockFetch({ "/vks/v1/by-email/": { body: "ARMOR" } });
+    expect(await lookupEmailKey("a@example.org")).toBe('"ARMOR"');
+    expect(fetch.mock.calls[0][0]).toBe("https://keys.openpgp.org/vks/v1/by-email/a%40example.org");
+  });
+
+  it("reports addresses without a verified key", async () => {
+    mockFetch({ "/vks/": { status: 404, body: "No key found" } });
+    await expectError(lookupEmailKey("a@example.org"), "not-found");
+  });
+
+  it.each(["", "no-at-sign", "a@b", "a b@example.org", "@example.org"])("rejects %j without a request", async (e) => {
+    const fetch = mockFetch({});
+    await expectError(lookupEmailKey(e), "invalid");
+    expect(fetch).not.toHaveBeenCalled();
+  });
 });

@@ -1,0 +1,53 @@
+---
+import Layout from "../../layouts/Layout.astro";
+import SearchForm from "../../components/SearchForm.astro";
+import { SERVICES } from "../../data/services";
+
+const service = SERVICES.find((s) => s.id === "email")!;
+---
+
+<Layout
+  title="Email PGP key quantum check"
+  description="Free check of the PGP key published for an email address: algorithms, key sizes and subkeys, and whether messages encrypted to it could be decrypted later by a quantum computer."
+>
+  <section class="bg-ink pb-14 pt-12 text-white">
+    <div class="mx-auto max-w-6xl px-4 text-center sm:px-6">
+      <h1 class="text-3xl font-extrabold tracking-tight sm:text-4xl">Email PGP key check</h1>
+      <p class="mx-auto mt-3 max-w-2xl text-slate-300">
+        Enter an email address. We look up its PGP key on keys.openpgp.org, identify the algorithm of the primary key and
+        each subkey, and rate its quantum risk.
+      </p>
+      <div class="mt-8"><SearchForm service={service} /></div>
+    </div>
+  </section>
+
+  <div class="mx-auto max-w-5xl px-4 py-10 sm:px-6">
+    <div id="state-idle" class="rounded-xl border border-slate-200 bg-white p-6 text-slate-700">
+      <h2 class="font-semibold text-slate-900">What this check reads</h2>
+      <ul class="mt-3 list-disc space-y-1 pl-5">
+        {service.checks.map((c) => <li>{c}</li>)}
+      </ul>
+      <p class="mt-4 text-sm text-slate-500">
+        Your browser asks keys.openpgp.org directly, so that service sees the email address. It only returns keys whose
+        owner verified the address. We have no server that sees or stores the results. Other keyservers are not checked.
+      </p>
+    </div>
+
+    <div id="state-loading" hidden class="flex items-center justify-center gap-3 py-16 text-slate-600">
+      <span class="size-5 animate-spin rounded-full border-2 border-slate-300 border-t-accent-strong"></span>
+      <span>Looking up the PGP key…</span>
+    </div>
+
+    <div id="state-error" hidden role="alert" class="rounded-xl border border-red-200 bg-red-50 p-6 text-red-900">
+      <h2 class="font-semibold">The check could not run</h2>
+      <p data-error-message class="mt-1"></p>
+      <p class="mt-2 text-sm text-red-800">No report is shown, because we only report real data.</p>
+    </div>
+
+    <div id="state-report" hidden></div>
+  </div>
+</Layout>
+
+<script>
+  import "../../scripts/email-report";
+</script>

@@ -8,15 +8,24 @@ import { scanGitLabUser } from "../lib/gitlab";
 import { PLATFORMS, type Platform } from "../lib/platforms";
 import { ScanError, type AccountScan } from "../lib/scan";
 import { SITE } from "../config/site";
-import { badge, el, richText, section, SEV_STYLE, show, stat } from "./ui";
+import { badge, el, findingCards, pgpTable, readCerts, recommendationList, section, SEV_STYLE, show, stat, type PgpCert } from "./ui";
+import { assessPgpKey, buildPgpReport, pgpKeyLabel, type PgpReport } from "../lib/openpgp";
 import { fingerprint, parseSshPublicKey, type ParsedKey } from "../lib/ssh/parse";
 
 const HEADLINE: Record<Severity, string> = {
   high: "Keys on this account are weak or deprecated",
   moderate: "Quantum-vulnerable keys found",
   info: "Nothing urgent found",
-  none: "No public SSH keys found",
+  none: "No quantum-vulnerable keys found",
 };
+
+interface Gpg {
+  certs: PgpCert[];
+  unreadable: number;
+  report: PgpReport;
+}
+
+const worstOf = (a: Severity, b: Severity) => (SEVERITY_ORDER.indexOf(a) <= SEVERITY_ORDER.indexOf(b) ? a : b);
 
 
 interface KeyRow {
@@ -51,9 +60,10 @@ async function collectKeys(scan: AccountScan): Promise<{ rows: KeyRow[]; unreada
 
 
 
-function renderReport(platform: Platform, scan: AccountScan, rows: KeyRow[], unreadable: number, report: Report): HTMLElement {
+function renderReport(platform: Platform, scan: AccountScan, rows: KeyRow[], unreadable: number, report: Report, gpg: Gpg): HTMLElement {
   const { user } = scan;
-  const sev = report.overall;
+  const sev = worstOf(report.overall, gpg.report.overall);
+  const noKeys = rows.length === 0 && gpg.certs.length === 0 && gpg.unreadable === 0;
 
   let avatar: HTMLImageElement | null = null;
   if (user.avatarUrl) {
@@ -75,7 +85,7 @@ function renderReport(platform: Platform, scan: AccountScan, rows: KeyRow[], unr
       "div",
       "min-w-0 flex-1",
       el("p", "text-sm font-semibold tracking-wide text-white/80 uppercase", `Overall: ${SEVERITY_LABEL[sev]}`),
-      el("h2", "mt-1 text-2xl font-extrabold sm:text-3xl", HEADLINE[sev]),
+      el("h2", "mt-1 text-2xl font-extrabold sm:text-3xl", noKeys ? "No public keys found" : HEADLINE[sev]),
       el("p", "mt-1 truncate font-mono", `@${user.login}`, user.name ? ` · ${user.name}` : ""),
       profile,
     ),
@@ -83,57 +93,41 @@ function renderReport(platform: Platform, scan: AccountScan, rows: KeyRow[], unr
 
   const authCount = rows.filter((r) => r.uses.includes("Authentication")).length;
   const signCount = rows.filter((r) => r.uses.includes("Signing")).length;
-  const highCount = rows.filter((r) => !r.expired && assessKey(r.key, platform).severity === "high").length;
+  const activeGpg = gpg.certs.filter((c) => !c.inactive).flatMap((c) => c.keys);
+  const highCount =
+    rows.filter((r) => !r.expired && assessKey(r.key, platform).severity === "high").length +
+    activeGpg.filter((k) => assessPgpKey(k).severity === "high").length;
+  const algorithmCounts: Record<string, number> = { ...report.algorithms };
+  for (const k of activeGpg) algorithmCounts[`GPG ${pgpKeyLabel(k)}`] = (algorithmCounts[`GPG ${pgpKeyLabel(k)}`] ?? 0) + 1;
   const stats = el(
     "div",
     "mt-6 grid grid-cols-2 gap-3 sm:grid-cols-4",
     stat("Public SSH keys", rows.length),
-    stat("Authentication / signing", `${authCount} / ${signCount}`),
-    stat("Algorithms", Object.keys(report.algorithms).length),
+    stat("GPG keys", gpg.certs.length),
+    stat("Algorithms", Object.keys(algorithmCounts).length),
     stat("High-severity keys", highCount),
   );
 
   const algorithms =
-    report.keyCount > 0 &&
+    Object.keys(algorithmCounts).length > 0 &&
     section(
       "Detected algorithms",
       el(
         "div",
         "mt-3 flex flex-wrap gap-2",
-        ...Object.entries(report.algorithms).map(([name, n]) =>
+        ...Object.entries(algorithmCounts).map(([name, n]) =>
           el("span", "rounded-lg border border-slate-200 bg-white px-3 py-1.5 font-mono text-sm", `${name} × ${n}`),
         ),
       ),
     );
 
-  const findings = section(
-    "Findings",
-    el(
-      "div",
-      "mt-3 space-y-3",
-      ...[...report.findings]
-        .sort((a, b) => SEVERITY_ORDER.indexOf(a.severity) - SEVERITY_ORDER.indexOf(b.severity))
-        .map((f) =>
-          el(
-            "article",
-            "rounded-xl border border-slate-200 bg-white p-5",
-            el(
-              "div",
-              "flex flex-wrap items-center gap-2",
-              badge(f.severity),
-              el("h3", "font-semibold", f.title),
-              f.count > 0 && el("span", "text-sm text-slate-500", `${f.count} key${f.count === 1 ? "" : "s"}`),
-            ),
-            el("p", "mt-2 text-sm leading-relaxed text-slate-700", ...richText(f.detail)),
-          ),
-        ),
-    ),
-  );
+  const findings = section("Findings", findingCards([...report.findings, ...gpg.report.findings]));
 
   const table =
     rows.length > 0 &&
     section(
-      "Keys",
+      "SSH keys",
+      el("p", "mt-1 text-sm text-slate-500", `Authentication: ${authCount} · Signing: ${signCount}`),
       el(
         "div",
         "mt-3 overflow-x-auto rounded-xl border border-slate-200 bg-white",
@@ -170,14 +164,15 @@ function renderReport(platform: Platform, scan: AccountScan, rows: KeyRow[], unr
         el("p", "mt-2 text-sm text-slate-500", "This account has 100 or more keys of one kind. Only the first 100 were checked."),
     );
 
-  const recs = section(
-    "Recommendations",
-    el(
-      "ol",
-      "mt-3 list-decimal space-y-2 rounded-xl border border-slate-200 bg-white p-5 pl-10 text-sm leading-relaxed text-slate-700",
-      ...report.recommendations.map((r) => el("li", "", ...richText(r))),
-    ),
-  );
+  const gpgTable =
+    gpg.certs.length > 0 &&
+    section(
+      "GPG keys",
+      pgpTable(gpg.certs),
+      el("p", "mt-2 text-sm text-slate-500", "Each GPG key has a primary key and usually one or more subkeys. Each one is rated on its own."),
+    );
+
+  const recs = section("Recommendations", recommendationList([...report.recommendations, ...gpg.report.recommendations]));
 
   const scope = el(
     "aside",
@@ -191,12 +186,12 @@ function renderReport(platform: Platform, scan: AccountScan, rows: KeyRow[], unr
     el(
       "p",
       "mt-2",
-      "This scan only covers public SSH keys. It does not see GPG keys, personal access tokens, the security of your devices, or the services you connect to. A clean result does not make an account quantum-safe.",
+      "This scan only covers public SSH and GPG keys. It does not see personal access tokens, the security of your devices, or the services you connect to. A clean result does not make an account quantum-safe.",
     ),
     el("p", "mt-2", `Data read from the ${platform.name} API at ${new Date().toLocaleString()}. Nothing was stored.`),
   );
 
-  return el("div", "", banner, stats, algorithms, findings, table, recs, scope);
+  return el("div", "", banner, stats, algorithms, findings, table, gpgTable, recs, scope);
 }
 
 
@@ -213,7 +208,13 @@ async function run() {
     const { rows, unreadable } = await collectKeys(scan);
     const active = rows.filter((r) => !r.expired);
     const report = buildReport(active.map((r) => r.key), platform, { unreadable, expired: rows.length - active.length });
-    document.getElementById("state-report")!.replaceChildren(renderReport(platform, scan, rows, unreadable, report));
+    const { certs, unreadable: gpgUnreadable } = await readCerts(scan.gpgKeys);
+    const gpgReport = buildPgpReport(
+      certs.filter((c) => !c.inactive).flatMap((c) => c.keys),
+      { inactive: certs.filter((c) => c.inactive).length, unreadable: gpgUnreadable },
+    );
+    const gpg = { certs, unreadable: gpgUnreadable, report: gpgReport };
+    document.getElementById("state-report")!.replaceChildren(renderReport(platform, scan, rows, unreadable, report, gpg));
     show("report");
   } catch (e) {
     const message = e instanceof ScanError ? e.message : "Something went wrong while reading the keys.";

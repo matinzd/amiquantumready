@@ -25,6 +25,7 @@ const jsonLd = {
         "Check public GitHub and GitLab SSH keys for quantum-vulnerable algorithms",
         "Check whether your browser uses post-quantum TLS key exchange",
         "Check a domain's DNSSEC signing algorithms",
+        "Check GPG keys on GitHub and GitLab, and PGP keys published for an email address",
         "Detect RSA, ECDSA, Ed25519 and DSA keys and RSA key sizes",
         "Severity ratings and recommendations",
       ],
@@ -66,8 +67,8 @@ const severities = [
 
   <section id="services" class="mx-auto max-w-6xl scroll-mt-6 px-4 py-16 sm:px-6">
     <h2 class="text-2xl font-bold tracking-tight">Choose what to check</h2>
-    <p class="mt-2 text-slate-600">GitHub, GitLab, domains and your browser work today. More services are on the way.</p>
-    <div class="mt-8 grid gap-4 sm:grid-cols-2 lg:grid-cols-3">
+    <p class="mt-2 text-slate-600">GitHub, GitLab, domains, PGP keys and your browser work today. More services are on the way.</p>
+    <div class="mt-8 grid gap-4 sm:grid-cols-2 lg:grid-cols-4">
       {
         SERVICES.map((s, i) => (
           <ServiceCard
@@ -75,7 +76,7 @@ const severities = [
             class:list={[
               // Let a card left alone on the last row fill it.
               i === SERVICES.length - 1 && SERVICES.length % 2 === 1 && "sm:col-span-2",
-              i === SERVICES.length - 1 && SERVICES.length % 3 === 1 ? "lg:col-span-3" : "lg:col-span-1",
+              i === SERVICES.length - 1 && SERVICES.length % 4 === 1 ? "lg:col-span-4" : "lg:col-span-1",
             ]}
           />
         ))

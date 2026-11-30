@@ -149,7 +149,7 @@ export function buildReport(
       severity: "none",
       title: "No public SSH keys found",
       detail:
-        "This account lists no public SSH keys, so there is nothing to assess here. This does not make the account quantum-safe. We only look at public SSH keys.",
+        "This account lists no public SSH keys, so there is nothing to assess here. This does not make the account quantum-safe. We only look at public SSH and GPG keys.",
       count: 0,
     });
     recommendations.push(
