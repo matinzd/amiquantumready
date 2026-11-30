@@ -1,0 +1,43 @@
+{
+  "cloudflare.com": {
+    "dnskey": [
+      "257 3 13 mdsswUyr3DPW132mOi8V9xESWE8jTo0dxCjjnopKl+GqJxpVXckHAeF+KkxLbxILfDLUT0rAK9iUzy1L53eKGQ==",
+      "256 3 13 oJMRESz5E4gYzS/q6XDrvU1qMPYIjCWzJaOau8XNEZeqCYKD5ar0IRd8KqXXFJkqmVfRvMGPmM1x8fGAa2XhSA=="
+    ],
+    "dsKeyTags": [
+      2371
+    ]
+  },
+  "verisign.com": {
+    "dnskey": [
+      "256 3 8 AwEAAcYKBGf2hOMMqm3I/79JNfEl3dVNqzVejj8Bcv16SlbWD3blnHz2b+fy860q4lhvJ1NoAn0ApLlhq5jsqaKuTZgSbcsVPgUgx0l+pB2kBQ81YD/LuaVpiY8QFwA3ENHuy/dURL4Ycm/Rep3/UbwyD8iNV9gfEdaZsp3MNX4P3vfn",
+      "257 3 8 AwEAAb+2p6yh72+RDm3DWJNfcTLdOm/HFlUHOYYbKPTAarDmpNgIK8dhX6iY7RJZTLA+jInZGNPCwNEDa/6ue3P4MaxJY0xGzbPQwwfdUymPMsUvwWdkcpsTPBBaTscBuio/u7YO5s+cIdzA/7snDjvF5rv0zx0H0bAPUGVcXY53JPlRs6xp10gmU1GqAUJp/9MWeCSM4VFortP8+7GjJwR0PXaxX8Gr2xV8F7PX3u5aZ0IBnDLuh6m85EkoESL1hpZNPyPNUC+7ssBQRhGHbFDKeA6pWDE9yffexIWqkM0Vv0KmbYDamd8sRsOXTq1PiDMqgQuD1uKkFtfugxjzxMZx6qM="
+    ],
+    "dsKeyTags": [
+      55204
+    ]
+  },
+  "usa.gov": {
+    "dnskey": [
+      "256 3 8 AwEAAdoT/NmL6h1bw66nBPoPgwAux6GKtWZm91CGxvg+ckm68tfZDATbWQZOeKcqUHvMHXbMcT+qdz/+dGEbXPmJWCna/5TEpK+Ax+PEHeUitoNtbES+yF4PCBFVuVjEiSYBF9E2KdOYlhVqRNse8ASJwWY7fz1NQkOxZqc6ptvkY6br",
+      "257 3 8 AwEAAdG9IKdlScbxTAqHHKETdtaN/rKOawraWocjMeSYlleTCjJ4pj9a47nANcF++RrKm8wsnQJ6TiHGg2AX2wp40jAT8X708Ro5NZIFtMozNG/l1pBmZQDcQUf5jWi3NDK/7/ei9QSH9l6oGJqugdTYXTuiB8LQKZgsSP3eiurNnWJh"
+    ],
+    "dsKeyTags": [
+      445,
+      4292,
+      25849,
+      39239,
+      62996
+    ]
+  },
+  "nasa.gov": {
+    "dnskey": [
+      "256 3 8 AwEAAdpcR1JTzvR3aytpD0h5ue/QjnKZ1JR19ExNDus0mq1KLDT2n8O6UaWAwGJ/3QHD88OQ99WNVQ/kXlTTovES7n6YyjM14eEsNmKaWFoN7bkcAYSaprc33sa+6cWuHa+mUCqaGQj6uR+l7ZszWTTB3739A8pzWNdIXqpM9vj16hM3",
+      "256 3 8 AwEAAdtPu8G38sDTopxZDJbrcrWU69GVZEZw16F0kWckANb+YGqBteLa92u8MIRwz46kAMwsBbduPEed+P96uDwTF/vzgW9bYM/QfOlE/ztuP183cTTPA373rTqdqQV1YpLk/oMKvyhKqPkBeV8XKd8qoPP5tY9n52u+eUIrNhN2YFoj",
+      "257 3 8 AwEAAaVHl+Usrsz7U7QX/Vn+vtVusAbHAFHlu1vaD41IUrUDRbsNVB/AwlVZvLDhE7VO7nJ2BfqMvpWhBKMurLhiUTEZsHk9bUori/Gl3RZx2MGI88CHrB5XT4X2oEYxoj84PO14YPlE9Srotx1zVkgIUDxmOAkw5C0Dxl8LrCEoXf/KBl9EYSjM7KI/HuJ88G+qpyJV7F6jCpTGyd+o+j9BgP1U9uXkgj+Qe2U95UdbW+v56ln3ly+2atBqk8eZpQMuU/O7nxDYdRwLvBus5i+OtJiepg3YybF298EHeITkjCv729DxKvZdWfuouczoyhAp2sAUZp7bDKtAyrCgn1FDuT8="
+    ],
+    "dsKeyTags": [
+      59470
+    ]
+  }
+}
