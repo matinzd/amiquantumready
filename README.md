@@ -72,6 +72,7 @@ The name and domain appear in several places:
 
 - Register the domain and point it at the host (any static host works; output is `dist/`).
 - Submit `https://amiquantumready.org/sitemap-index.xml` in Google Search Console and Bing Webmaster Tools.
+- Run `npm run indexnow` to notify Bing, Yandex, Naver and other IndexNow engines. Run it again after each deploy that adds or changes pages (`npm run indexnow -- --dry-run` shows what it sends). The key file is `public/<key>.txt`.
 - Check the link preview with a social card validator.
 
 ## Stay informed
