@@ -4,7 +4,7 @@ Check if your digital footprint is ready for quantum computers.
 
 The site reads public data about your online accounts, identifies the cryptographic algorithms in use, and tells you which ones a future quantum computer could break. Working checks: **GitHub** and **GitLab.com** (public SSH keys of any user), and **your browser** (whether its HTTPS connections use post-quantum key exchange, via Cloudflare Research's public test endpoint).
 
-Live site (planned): https://amiquantumready.org
+Live site: https://amiquantumready.org
 
 ## Principles
 
@@ -55,7 +55,7 @@ src/
   pages/check/gitlab.astro      GitLab check
   pages/check/[service].astro  "Coming soon" page for every other service
 test/                   Vitest tests with ssh-keygen fixtures
-design/                 Icon options and the source for public/og-image.png
+design/                 Source for public/og-image.png (the link preview image)
 ```
 
 ## Adding a service
@@ -73,9 +73,9 @@ The name and domain appear in several places:
 - `public/site.webmanifest`
 - `design/og-image.html` (then re-render `public/og-image.png` at 1200x630)
 
-## After deploying
+## Deployment and search engines
 
-- Register the domain and point it at the host (any static host works; output is `dist/`).
+- The site is static (output in `dist/`) and runs on Vercel, which deploys every push to `main`.
 - Submit `https://amiquantumready.org/sitemap-index.xml` in Google Search Console and Bing Webmaster Tools.
 - IndexNow (Bing, Yandex, Naver and others) is notified automatically: `.github/workflows/indexnow.yml` runs `npm run indexnow` when Vercel reports a successful deploy of `main`. You can also run it from the Actions tab, or locally with `npm run indexnow` (`-- --dry-run` shows what it sends). The key file is `public/<key>.txt`.
 - Check the link preview with a social card validator.
