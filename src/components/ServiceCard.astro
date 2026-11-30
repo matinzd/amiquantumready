@@ -2,8 +2,9 @@
 import { serviceHref, type Service } from "../data/services";
 interface Props {
   service: Service;
+  class?: string;
 }
-const { service } = Astro.props;
+const { service, class: className } = Astro.props;
 const available = service.status === "available";
 ---
 
@@ -11,6 +12,7 @@ const available = service.status === "available";
   href={serviceHref(service)}
   class:list={[
     "group flex flex-col rounded-xl border bg-white p-5 transition",
+    className,
     available
       ? "border-slate-200 shadow-sm hover:-translate-y-0.5 hover:border-accent-strong hover:shadow-md"
       : "border-dashed border-slate-300 hover:border-slate-400",

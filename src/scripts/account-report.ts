@@ -8,30 +8,8 @@ import { scanGitLabUser } from "../lib/gitlab";
 import { PLATFORMS, type Platform } from "../lib/platforms";
 import { ScanError, type AccountScan } from "../lib/scan";
 import { SITE } from "../config/site";
+import { badge, el, richText, section, SEV_STYLE, show, stat } from "./ui";
 import { fingerprint, parseSshPublicKey, type ParsedKey } from "../lib/ssh/parse";
-
-type Child = Node | string | null | false | undefined;
-
-function el(tag: string, className = "", ...children: Child[]): HTMLElement {
-  const node = document.createElement(tag);
-  if (className) node.className = className;
-  for (const c of children) if (c) node.append(c);
-  return node;
-}
-
-/** Renders `code` spans from plain text without using innerHTML. */
-function richText(text: string): Node[] {
-  return text.split(/`([^`]+)`/).map((part, i) =>
-    i % 2 ? el("code", "rounded bg-slate-100 px-1 py-0.5 font-mono text-[0.9em] text-slate-800", part) : document.createTextNode(part),
-  );
-}
-
-const SEV_STYLE: Record<Severity, { badge: string; banner: string; dot: string }> = {
-  high: { badge: "bg-red-100 text-red-800", banner: "bg-sev-high", dot: "bg-sev-high" },
-  moderate: { badge: "bg-amber-100 text-amber-900", banner: "bg-sev-moderate", dot: "bg-sev-moderate" },
-  info: { badge: "bg-sky-100 text-sky-800", banner: "bg-sev-info", dot: "bg-sev-info" },
-  none: { badge: "bg-emerald-100 text-emerald-800", banner: "bg-sev-none", dot: "bg-sev-none" },
-};
 
 const HEADLINE: Record<Severity, string> = {
   high: "Keys on this account are weak today",
@@ -40,7 +18,6 @@ const HEADLINE: Record<Severity, string> = {
   none: "No public SSH keys found",
 };
 
-const badge = (s: Severity) => el("span", `rounded-full px-2.5 py-0.5 text-xs font-semibold ${SEV_STYLE[s].badge}`, SEVERITY_LABEL[s]);
 
 interface KeyRow {
   key: ParsedKey;
@@ -72,13 +49,7 @@ async function collectKeys(scan: AccountScan): Promise<{ rows: KeyRow[]; unreada
   return { rows: [...byKey.values()], unreadable };
 }
 
-function stat(label: string, value: string | number) {
-  return el("div", "rounded-xl border border-slate-200 bg-white p-4", el("p", "text-sm text-slate-500", label), el("p", "mt-1 text-2xl font-bold", String(value)));
-}
 
-function section(title: string, ...children: Child[]) {
-  return el("section", "mt-8", el("h2", "text-lg font-bold tracking-tight", title), ...children);
-}
 
 function renderReport(platform: Platform, scan: AccountScan, rows: KeyRow[], unreadable: number, report: Report): HTMLElement {
   const { user } = scan;
@@ -228,9 +199,6 @@ function renderReport(platform: Platform, scan: AccountScan, rows: KeyRow[], unr
   return el("div", "", banner, stats, algorithms, findings, table, recs, scope);
 }
 
-function show(id: "idle" | "loading" | "error" | "report") {
-  for (const s of ["idle", "loading", "error", "report"]) document.getElementById(`state-${s}`)!.hidden = s !== id;
-}
 
 async function run() {
   const q = new URLSearchParams(location.search).get("q")?.trim().replace(/^@/, "");

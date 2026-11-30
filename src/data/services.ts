@@ -18,6 +18,8 @@ export interface Service {
   checks: string[];
   /** SVG path data for a 24x24 outline icon. */
   icon: string;
+  /** True when the check needs no input, so it is left out of the search box. */
+  noInput?: boolean;
   /** Brand mark shown instead of `icon` for a named platform. */
   logo?: Logo;
 }
@@ -44,6 +46,17 @@ export const SERVICES: Service[] = [
     checks: ["Public SSH keys on gitlab.com", "Whether each key is used to sign in, to sign commits, or both", "Algorithms, RSA key sizes and expired keys"],
     icon: "M18 21a3 3 0 1 0 0-6 3 3 0 0 0 0 6ZM6 9a3 3 0 1 0 0-6 3 3 0 0 0 0 6Zm0 0v12m0-12a9 9 0 0 0 9 9",
     logo: GITLAB_LOGO,
+  },
+  {
+    id: "browser",
+    name: "Your browser",
+    description: "Check if your browser uses post-quantum encryption.",
+    status: "available",
+    noInput: true,
+    inputLabel: "",
+    placeholder: "",
+    checks: ["TLS key exchange of your own connection", "TLS and HTTP version"],
+    icon: "M3 5h18a1 1 0 0 1 1 1v12a1 1 0 0 1-1 1H3a1 1 0 0 1-1-1V6a1 1 0 0 1 1-1Zm-1 4h20M5.5 7h.01M8 7h.01",
   },
   {
     id: "websites",

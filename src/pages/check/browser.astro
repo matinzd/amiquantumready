@@ -1,0 +1,37 @@
+---
+import Layout from "../../layouts/Layout.astro";
+---
+
+<Layout
+  title="Browser post-quantum TLS check"
+  description="Free check: does your browser use post-quantum key exchange (X25519MLKEM768) for HTTPS? See which key exchange your connection uses and what to do about it."
+>
+  <section class="bg-ink pb-14 pt-12 text-white">
+    <div class="mx-auto max-w-3xl px-4 text-center sm:px-6">
+      <h1 class="text-3xl font-extrabold tracking-tight sm:text-4xl">Is your browser post-quantum ready?</h1>
+      <p class="mx-auto mt-3 max-w-2xl text-slate-300">
+        Every HTTPS connection starts with a key exchange. We check which one your browser uses, and whether it protects
+        your traffic against future quantum computers. Nothing to type.
+      </p>
+    </div>
+  </section>
+
+  <div class="mx-auto max-w-5xl px-4 py-10 sm:px-6">
+    <div id="state-loading" class="flex items-center justify-center gap-3 py-16 text-slate-600">
+      <span class="size-5 animate-spin rounded-full border-2 border-slate-300 border-t-accent-strong"></span>
+      <span>Checking your connection…</span>
+    </div>
+
+    <div id="state-error" hidden role="alert" class="rounded-xl border border-red-200 bg-red-50 p-6 text-red-900">
+      <h2 class="font-semibold">The check could not run</h2>
+      <p data-error-message class="mt-1"></p>
+      <p class="mt-2 text-sm text-red-800">No result is shown, because we only report real data.</p>
+    </div>
+
+    <div id="state-report" hidden></div>
+  </div>
+</Layout>
+
+<script>
+  import "../../scripts/browser-report";
+</script>

@@ -17,7 +17,7 @@ const { service = SERVICES[0], value = "" } = Astro.props;
     class="rounded-lg border border-slate-200 bg-slate-50 px-3 py-3 text-sm font-medium text-slate-800 sm:w-44"
   >
     {
-      SERVICES.map((s) => (
+      SERVICES.filter((s) => !s.noInput).map((s) => (
         <option
           value={s.id}
           disabled={s.status !== "available"}
