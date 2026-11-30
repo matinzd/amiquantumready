@@ -58,6 +58,9 @@ const fullTitle = title ? `${title} · ${SITE.name}` : `${SITE.name} · Free pos
     {noindex && <meta name="robots" content="noindex, follow" />}
     {jsonLd && <script type="application/ld+json" set:html={JSON.stringify(jsonLd).replace(/</g, "\\u003c")} />}
     <title>{fullTitle}</title>
+    <!-- Without scripts the mobile menu button cannot open anything, so hide it.
+         The <noscript> list in the header shows the links instead. -->
+    <noscript><style>#menu-button { display: none; }</style></noscript>
     <script is:inline>
       // Vercel Web Analytics sends the full page URL. Remove the query string (it holds the checked username or
       // domain, ?q=) and the hash before a page view leaves the browser. Send nothing if the visitor opted out on
@@ -114,6 +117,12 @@ const fullTitle = title ? `${title} · ${SITE.name}` : `${SITE.name} · Free pos
           <span class="col-start-1 row-start-1 h-0.5 w-5 rounded-full bg-current transition duration-200 motion-reduce:transition-none translate-y-1.5 group-aria-expanded:translate-y-0 group-aria-expanded:-rotate-45"></span>
         </button>
       </nav>
+      <noscript>
+        <ul class="flex flex-wrap gap-x-5 gap-y-1 border-t border-white/10 px-4 py-2 text-sm text-slate-300 md:hidden">
+          {navLinks.map((l) => <li><a href={l.href} class="block py-1 hover:text-white">{l.label}</a></li>)}
+          <li><a href={SITE.repo} rel="noopener" class="block py-1 hover:text-white">GitHub</a></li>
+        </ul>
+      </noscript>
       <div id="mobile-menu" hidden class="absolute inset-x-0 top-full border-y border-white/10 bg-ink shadow-lg md:hidden">
         <ul class="mx-auto max-w-6xl px-2 py-2 text-base text-slate-200 sm:px-4">
           {
@@ -136,20 +145,40 @@ const fullTitle = title ? `${title} · ${SITE.name}` : `${SITE.name} · Free pos
       <script>
         const button = document.getElementById("menu-button")!;
         const menu = document.getElementById("mobile-menu")!;
-        const setOpen = (open: boolean) => {
+        const isOpen = () => !menu.hidden;
+        // `instant` skips the slide-up animation, for closes that happen as the page changes.
+        const setOpen = (open: boolean, instant = false) => {
+          menu.classList.toggle("instant", instant);
           button.setAttribute("aria-expanded", String(open));
           menu.hidden = !open;
         };
-        button.addEventListener("click", () => setOpen(button.getAttribute("aria-expanded") !== "true"));
-        // Close before the link scrolls, so the scroll target is measured without the open menu.
+        const inside = (node: Node | null) => !!node && (menu.contains(node) || button.contains(node));
+
+        button.addEventListener("click", () => setOpen(!isOpen()));
+        // Close as soon as the visitor picks a link. Without the animation, so no
+        // half-faded menu ends up in the snapshot of the page transition.
         menu.addEventListener("click", (e) => {
-          if ((e.target as Element).closest("a")) setOpen(false);
+          if ((e.target as Element).closest("a")) setOpen(false, true);
         });
+        // Close on a tap or click anywhere outside the menu and its button.
+        document.addEventListener("pointerdown", (e) => {
+          if (isOpen() && !inside(e.target as Node)) setOpen(false);
+        });
+        // Close when keyboard focus leaves the menu, so it never hides the focused element.
+        menu.addEventListener("focusout", (e) => {
+          if (isOpen() && !inside(e.relatedTarget as Node | null)) setOpen(false);
+        });
+        // Escape closes the menu. Focus moves back to the button only if it was in the menu.
         document.addEventListener("keydown", (e) => {
-          if (e.key === "Escape" && !menu.hidden) {
-            setOpen(false);
-            button.focus();
-          }
+          if (e.key !== "Escape" || !isOpen()) return;
+          const hadFocus = inside(document.activeElement);
+          setOpen(false);
+          if (hadFocus) button.focus();
+        });
+        // The menu only exists below the md breakpoint; reset it when the window gets wider.
+        const wide = matchMedia("(min-width: 48rem)");
+        wide.addEventListener("change", () => {
+          if (wide.matches && isOpen()) setOpen(false, true);
         });
       </script>
     </header>

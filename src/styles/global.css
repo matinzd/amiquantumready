@@ -71,6 +71,9 @@ body {
       translate: 0 -8px;
     }
   }
+  #mobile-menu.instant {
+    transition: none;
+  }
 
   @keyframes fade-up {
     from {
