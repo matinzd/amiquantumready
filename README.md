@@ -42,7 +42,7 @@ npm run build   # static site in dist/
 src/
   config/site.ts        Name, tagline, description, domain
   data/services.ts      Service registry (cards, search picker, placeholder pages)
-  data/awareness.ts     Dated rumor notice and CIRG info. Update these here.
+  data/awareness.ts     Dated notice and CIRG info. Update these here.
   lib/ssh/parse.ts      OpenSSH public key parser and SHA-256 fingerprint
   lib/assess.ts         Severity rules, findings and recommendations (pure)
   lib/platforms.ts      Verified facts per code host, with sources

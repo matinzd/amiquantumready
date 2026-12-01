@@ -2,7 +2,7 @@
 import Layout from "../layouts/Layout.astro";
 import SearchForm from "../components/SearchForm.astro";
 import ServiceCard from "../components/ServiceCard.astro";
-import RumorNotice from "../components/RumorNotice.astro";
+import Notice from "../components/Notice.astro";
 import { SITE } from "../config/site";
 import { SERVICES } from "../data/services";
 import { CIRG } from "../data/awareness";
@@ -62,7 +62,7 @@ const severities = [
   </section>
 
   <div class="mx-auto -mt-8 max-w-4xl px-4 sm:px-6">
-    <RumorNotice />
+    <Notice />
   </div>
 
   <section id="services" class="mx-auto max-w-6xl scroll-mt-24 px-4 py-16 sm:px-6">
@@ -138,6 +138,12 @@ const severities = [
         rel="noopener"
         class="mt-6 inline-block rounded-lg bg-accent px-5 py-2.5 font-semibold text-ink transition hover:bg-white"
         >Visit cirg.org →</a
+      >
+      <a
+        href={CIRG.statement.url}
+        rel="noopener"
+        class="mt-6 ml-0 inline-block font-semibold text-white underline underline-offset-4 transition hover:text-accent sm:ml-4"
+        >Read the first statement →</a
       >
     </div>
   </section>
