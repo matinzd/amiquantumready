@@ -1,0 +1,22 @@
+---
+import { CIRG, NOTICE } from "../data/awareness";
+const updated = new Date(NOTICE.updated + "T00:00:00Z").toLocaleDateString("en-US", {
+  year: "numeric",
+  month: "long",
+  day: "numeric",
+  timeZone: "UTC",
+});
+---
+
+<aside class="rounded-xl border border-amber-300 bg-amber-50 p-5 text-amber-950">
+  <div class="flex flex-wrap items-center gap-2">
+    <span class="rounded-full bg-amber-200 px-2.5 py-0.5 text-xs font-bold uppercase tracking-wide">{NOTICE.badge}</span>
+    <h2 class="font-semibold">{NOTICE.title}</h2>
+    <span class="text-xs text-amber-800">Updated {updated}</span>
+  </div>
+  {NOTICE.body.map((p) => <p class="mt-2 text-sm leading-relaxed">{p}</p>)}
+  <p class="mt-2 text-sm leading-relaxed">
+    <a href={NOTICE.source.url} class="font-semibold underline" rel="noopener">{NOTICE.source.label}</a>, and follow the{" "}
+    <a href={CIRG.url} class="font-semibold underline" rel="noopener">{CIRG.name}</a> for updates.
+  </p>
+</aside>
