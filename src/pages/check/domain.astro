@@ -1,5 +1,7 @@
 ---
 import Layout from "../../layouts/Layout.astro";
+import FaqSection from "../../components/FaqSection.astro";
+import { FAQS, faqJsonLd } from "../../data/guide";
 import SearchForm from "../../components/SearchForm.astro";
 import { SERVICES } from "../../data/services";
 
@@ -9,13 +11,14 @@ const service = SERVICES.find((s) => s.id === "domain")!;
 <Layout
   title="Domain DNSSEC quantum check"
   description="Free check of a domain's DNSSEC: which algorithms sign its DNS records, RSA key sizes, whether DNSSEC validates, and what a future quantum computer could forge."
+  jsonLd={{ "@context": "https://schema.org", ...faqJsonLd(FAQS.domain) }}
 >
   <section class="bg-ink pb-14 pt-12 text-white">
     <div class="stagger mx-auto max-w-6xl px-4 text-center sm:px-6">
       <h1 class="text-3xl font-extrabold tracking-tight sm:text-4xl">Domain DNSSEC check</h1>
       <p class="mx-auto mt-3 max-w-2xl text-slate-300">
-        Enter a domain. We look up the keys that sign its DNS records (DNSSEC), identify each algorithm and key size, and
-        rate its quantum risk.
+        Enter a domain. This free check looks up the keys that sign its DNS records (DNSSEC), identifies each
+        algorithm and key size, and rates its quantum risk. The scan runs in your browser through Google Public DNS.
       </p>
       <div class="mt-8"><SearchForm service={service} /></div>
     </div>
@@ -46,6 +49,8 @@ const service = SERVICES.find((s) => s.id === "domain")!;
 
     <div id="state-report" hidden></div>
   </div>
+
+  <div class="mx-auto max-w-5xl px-4 pb-16 sm:px-6"><FaqSection faqs={FAQS.domain} reference /></div>
 </Layout>
 
 <script>

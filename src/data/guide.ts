@@ -1,0 +1,131 @@
+// Explanatory copy: questions and answers, and the algorithm reference table.
+// The visible text and the FAQPage structured data both come from this file,
+// so they always match. Every statement must agree with what src/lib/* does.
+
+import { GITHUB, GITLAB, type Platform } from "../lib/platforms";
+
+export interface Faq {
+  q: string;
+  /** Plain text, no markup. */
+  a: string;
+}
+
+const accountFaqs = (p: Platform): Faq[] => [
+  {
+    q: `How do I test ${p.name} SSH keys for post-quantum readiness?`,
+    a: `Enter a ${p.name} username in the search box. Your browser reads the account's public SSH and GPG keys from the ${p.name} API, and the report names each algorithm and key size with a rating. The check is free and needs no sign-in.`,
+  },
+  {
+    q: `Which ${p.name} SSH keys are quantum-vulnerable?`,
+    a: `All of them. A large future quantum computer could break RSA, ECDSA and Ed25519 keys, and as of ${p.checked}, ${p.name} accepts no post-quantum SSH key type. DSA keys and RSA keys below 2048 bits are weak today and get a High rating.`,
+  },
+  {
+    q: `Does ${p.name} use post-quantum cryptography for SSH?`,
+    a: `Yes, for the connection. As of ${p.checked}, ${p.host} supports post-quantum hybrid key exchange (${p.pqKex.join(" and ")}), which protects recorded sessions from later decryption. The keys that sign you in are still quantum-vulnerable.`,
+  },
+];
+
+export const FAQS = {
+  home: [
+    {
+      q: "What does Am I Quantum Ready check?",
+      a: "It checks the public SSH and GPG keys on a GitHub or GitLab.com account, the PGP key published for an email address, the DNSSEC keys of a domain, and the TLS key exchange of your browser. For each key, it names the algorithm and key size and rates the quantum risk. The tool is free and needs no sign-in.",
+    },
+    {
+      q: "How do I check if my domain is quantum ready?",
+      a: "Enter the domain in the domain check. It lists the keys that sign the domain's DNS records (DNSSEC), with each algorithm and RSA key size, and shows whether DNSSEC validates. The check covers DNSSEC only, not the website's HTTPS certificate.",
+    },
+    {
+      q: "How do I test GitHub SSH keys for post-quantum readiness?",
+      a: `Enter a GitHub username in the GitHub check. It reads the account's public SSH and GPG keys from the GitHub API and rates RSA, ECDSA, Ed25519 and DSA keys. As of ${GITHUB.checked}, GitHub accepts no post-quantum SSH key type, so every SSH key it shows is quantum-vulnerable.`,
+    },
+    {
+      q: "Are my checks private?",
+      a: "Scans run in your browser. Your browser asks the public service directly (GitHub, GitLab, Google Public DNS, keys.openpgp.org or Cloudflare), so that service sees the username, domain or email address you check. We have no server that sees or stores the results.",
+    },
+  ],
+  github: accountFaqs(GITHUB),
+  gitlab: accountFaqs(GITLAB),
+  domain: [
+    {
+      q: "How do I check if my domain is quantum ready?",
+      a: "Enter the domain in the search box. Your browser looks up the domain's DNSSEC keys through Google Public DNS, and the report names each signing algorithm and RSA key size with a rating. This free check covers DNSSEC only, not the website's HTTPS certificate.",
+    },
+    {
+      q: "Is there a post-quantum algorithm for DNSSEC?",
+      a: "Not a standard one. As of November 2026, the only post-quantum algorithm in IANA's DNSSEC registry is ML-DSA-44 (algorithm 18), and it is experimental. A large future quantum computer could forge RSA, ECDSA and EdDSA signatures.",
+    },
+    {
+      q: "What does it mean if DNSSEC is not enabled?",
+      a: "The domain's DNS answers are not signed, so there are no DNSSEC keys to assess. That is not a quantum issue, but attackers who can intercept DNS traffic can forge unsigned answers today.",
+    },
+  ],
+  email: [
+    {
+      q: "How do I check if my PGP key is quantum ready?",
+      a: "Enter the email address in the search box. Your browser looks up the key published for that address on keys.openpgp.org, and the report names the algorithm and key size of the primary key and each subkey with a rating. The check is free and only finds keys whose owner verified the address.",
+    },
+    {
+      q: "Which PGP keys are quantum-vulnerable?",
+      a: "A large future quantum computer could break RSA, ECDSA, EdDSA, ECDH and X25519 keys. Encryption keys matter most, because messages encrypted today could be recorded and decrypted later. DSA keys, Elgamal keys and RSA keys below 2048 bits are deprecated and get a High rating.",
+    },
+    {
+      q: "Is there post-quantum PGP?",
+      a: "Yes. RFC 9980 adds post-quantum algorithms to OpenPGP: ML-KEM for encryption, and ML-DSA and SLH-DSA for signatures. When your OpenPGP software supports it, add an ML-KEM-768+X25519 encryption subkey.",
+    },
+  ],
+  browser: [
+    {
+      q: "How do I check if my browser uses post-quantum encryption?",
+      a: "Open this page. Your browser connects to a test server run by Cloudflare Research, and the page reads which TLS key exchange that connection used. The check is free and there is nothing to type.",
+    },
+    {
+      q: "What is X25519MLKEM768?",
+      a: "It is a hybrid TLS key exchange that combines X25519, a classic method, with ML-KEM-768, a post-quantum standard (NIST FIPS 203). Traffic recorded today from such a connection should stay private even if a large quantum computer is built later.",
+    },
+    {
+      q: "Which browsers support post-quantum key exchange?",
+      a: "Post-quantum key exchange is on by default in Chrome 131 or later, Firefox 132 or later on desktop, and Safari on iOS 26 and macOS 26. A VPN, company network proxy or antivirus that inspects HTTPS traffic can replace it with a classic connection.",
+    },
+  ],
+} satisfies Record<string, Faq[]>;
+
+/** schema.org FAQPage node built from the same text the page shows. */
+export const faqJsonLd = (faqs: Faq[]) => ({
+  "@type": "FAQPage",
+  mainEntity: faqs.map((f) => ({ "@type": "Question", name: f.q, acceptedAnswer: { "@type": "Answer", text: f.a } })),
+});
+
+/** One row per check. Algorithm lists come from src/lib/{assess,openpgp,dnssec,browser}.ts. */
+export const ALGORITHM_ROWS = [
+  {
+    check: "SSH keys on GitHub and GitLab.com",
+    href: "/check/github/",
+    vulnerable: "RSA, ECDSA, Ed25519, DSA",
+    postQuantum: `None for keys yet: as of ${GITHUB.checked}, neither host accepts a post-quantum SSH key type. Both protect the connection with hybrid ML-KEM key exchange (mlkem768x25519-sha256, FIPS 203).`,
+  },
+  {
+    check: "GPG keys on GitHub and GitLab.com, and PGP keys for an email address",
+    href: "/check/email/",
+    vulnerable: "RSA, DSA, Elgamal, ECDSA, EdDSA, ECDH, X25519",
+    postQuantum: "RFC 9980: ML-KEM (FIPS 203) for encryption, ML-DSA (FIPS 204) and SLH-DSA (FIPS 205) for signatures.",
+  },
+  {
+    check: "DNSSEC signing keys of a domain",
+    href: "/check/domain/",
+    vulnerable: "RSA, ECDSA, Ed25519, Ed448",
+    postQuantum: "No standard yet. ML-DSA-44 (FIPS 204) is in IANA's registry as algorithm 18, but it is experimental.",
+  },
+  {
+    check: "TLS key exchange of your browser",
+    href: "/check/browser/",
+    vulnerable: "X25519 and other classic key exchange",
+    postQuantum: "X25519MLKEM768, a hybrid of X25519 and ML-KEM-768 (FIPS 203).",
+  },
+];
+
+export const NIST_STANDARDS = [
+  { id: "FIPS 203", name: "ML-KEM", use: "key exchange and encryption", url: "https://csrc.nist.gov/pubs/fips/203/final" },
+  { id: "FIPS 204", name: "ML-DSA", use: "signatures", url: "https://csrc.nist.gov/pubs/fips/204/final" },
+  { id: "FIPS 205", name: "SLH-DSA", use: "signatures", url: "https://csrc.nist.gov/pubs/fips/205/final" },
+];

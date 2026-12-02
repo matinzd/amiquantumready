@@ -1,4 +1,12 @@
 User-agent: *
 Allow: /
 
+# Google Search
+User-agent: Googlebot
+Allow: /
+
+# Gemini grounding and other Google AI products
+User-agent: Google-Extended
+Allow: /
+
 Sitemap: https://amiquantumready.org/sitemap-index.xml

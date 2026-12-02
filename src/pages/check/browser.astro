@@ -1,17 +1,21 @@
 ---
 import Layout from "../../layouts/Layout.astro";
+import FaqSection from "../../components/FaqSection.astro";
+import { FAQS, faqJsonLd } from "../../data/guide";
 ---
 
 <Layout
   title="Browser post-quantum TLS check"
   description="Free check: does your browser use post-quantum key exchange (X25519MLKEM768) for HTTPS? See which key exchange your connection uses and what to do about it."
+  jsonLd={{ "@context": "https://schema.org", ...faqJsonLd(FAQS.browser) }}
 >
   <section class="bg-ink pb-14 pt-12 text-white">
     <div class="stagger mx-auto max-w-3xl px-4 text-center sm:px-6">
       <h1 class="text-3xl font-extrabold tracking-tight sm:text-4xl">Is your browser post-quantum ready?</h1>
       <p class="mx-auto mt-3 max-w-2xl text-slate-300">
-        Every HTTPS connection starts with a key exchange. We check which one your browser uses, and whether it protects
-        your traffic against future quantum computers. Nothing to type.
+        Every HTTPS connection starts with a key exchange. This free check shows which one your browser uses, and
+        whether it protects your traffic against future quantum computers. It runs in your browser, with nothing to
+        type.
       </p>
     </div>
   </section>
@@ -30,6 +34,8 @@ import Layout from "../../layouts/Layout.astro";
 
     <div id="state-report" hidden></div>
   </div>
+
+  <div class="mx-auto max-w-5xl px-4 pb-16 sm:px-6"><FaqSection faqs={FAQS.browser} reference /></div>
 </Layout>
 
 <script>

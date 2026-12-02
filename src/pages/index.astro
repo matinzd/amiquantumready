@@ -6,6 +6,10 @@ import Notice from "../components/Notice.astro";
 import { SITE } from "../config/site";
 import { SERVICES } from "../data/services";
 import { CIRG } from "../data/awareness";
+import FaqSection from "../components/FaqSection.astro";
+import { ALGORITHM_ROWS, FAQS, faqJsonLd, NIST_STANDARDS } from "../data/guide";
+
+const maintainer = SITE.repo.split("/").slice(0, -1).join("/");
 
 const jsonLd = {
   "@context": "https://schema.org",
@@ -21,15 +25,10 @@ const jsonLd = {
       isAccessibleForFree: true,
       sameAs: [SITE.repo],
       offers: { "@type": "Offer", price: "0", priceCurrency: "USD" },
-      featureList: [
-        "Check public GitHub and GitLab SSH keys for quantum-vulnerable algorithms",
-        "Check whether your browser uses post-quantum TLS key exchange",
-        "Check a domain's DNSSEC signing algorithms",
-        "Check GPG keys on GitHub and GitLab, and PGP keys published for an email address",
-        "Detect RSA, ECDSA, Ed25519 and DSA keys and RSA key sizes",
-        "Severity ratings and recommendations",
-      ],
+      // The same text as the service cards on this page.
+      featureList: SERVICES.filter((s) => s.status === "available").map((s) => s.description),
     },
+    faqJsonLd(FAQS.home),
   ],
 };
 
@@ -48,8 +47,8 @@ const severities = [
       <h1 class="mx-auto mt-4 max-w-3xl text-4xl font-extrabold tracking-tight sm:text-6xl">{SITE.name}</h1>
       <p class="mx-auto mt-4 max-w-2xl text-xl font-medium text-white">{SITE.tagline}</p>
       <p class="mx-auto mt-5 max-w-2xl text-lg text-slate-300">
-        We find the cryptography in your online services that a future quantum computer could break, and tell you
-        what to do about it.
+        {SITE.description} Every scan runs in your browser and asks the public service directly. We have no server
+        that sees the results.
       </p>
       <div class="mt-10">
         <SearchForm />
@@ -126,6 +125,67 @@ const severities = [
       </div>
     </div>
   </section>
+
+  <div class="mx-auto max-w-6xl space-y-16 px-4 pt-16 sm:px-6">
+    <FaqSection faqs={FAQS.home} />
+
+    <section id="algorithms" class="scroll-mt-24">
+      <h2 class="text-2xl font-bold tracking-tight">Which algorithms are quantum-vulnerable?</h2>
+      <p class="mt-2 text-slate-600">What each check reads, the algorithms it rates as quantum-vulnerable, and the post-quantum alternative.</p>
+      <div class="mt-6 overflow-x-auto rounded-xl border border-slate-200 bg-white">
+        <table class="w-full min-w-2xl text-left text-sm">
+          <thead class="bg-slate-50 text-slate-500">
+            <tr>
+              <th scope="col" class="px-4 py-2 font-medium">What is checked</th>
+              <th scope="col" class="px-4 py-2 font-medium">Quantum-vulnerable algorithms</th>
+              <th scope="col" class="px-4 py-2 font-medium">Post-quantum alternative</th>
+            </tr>
+          </thead>
+          <tbody class="divide-y divide-slate-100">
+            {
+              ALGORITHM_ROWS.map((r) => (
+                <tr class="align-top">
+                  <th scope="row" class="px-4 py-3 font-medium">
+                    <a href={r.href} class="underline underline-offset-2 hover:text-slate-600">{r.check}</a>
+                  </th>
+                  <td class="px-4 py-3 text-slate-700">{r.vulnerable}</td>
+                  <td class="px-4 py-3 text-slate-700">{r.postQuantum}</td>
+                </tr>
+              ))
+            }
+          </tbody>
+        </table>
+      </div>
+    </section>
+
+    <section id="methodology" class="scroll-mt-24">
+      <h2 class="text-2xl font-bold tracking-tight">Methodology</h2>
+      <div class="mt-4 max-w-3xl space-y-4 leading-relaxed text-slate-700">
+        <p>
+          Each check reads public keys, identifies the algorithm and key size, and applies fixed rules. Keys that are
+          weak today get a High rating: DSA, RSA below 2048 bits (NIST SP 800-131A), and DNSSEC algorithms that IANA
+          says must not be used for signing. RSA, ECDSA and Ed25519 keys get a Moderate rating, because Shor's
+          algorithm could break them on a large quantum computer. OpenPGP rules follow RFC 9580 and RFC 9980.
+        </p>
+        <p>
+          The post-quantum alternatives are the NIST standards{" "}
+          {
+            NIST_STANDARDS.map((s, i) => (
+              <>
+                <a href={s.url} rel="noopener" class="font-medium text-slate-900 underline underline-offset-2">{s.id}</a> ({s.name}, for {s.use}){i < NIST_STANDARDS.length - 2 ? ", " : i === NIST_STANDARDS.length - 2 ? " and " : "."}
+              </>
+            ))
+          }
+        </p>
+        <p>
+          The project is open source. The rules and their sources are in the{" "}
+          <a href={SITE.repo} rel="noopener" class="font-medium text-slate-900 underline underline-offset-2">GitHub repository</a>, maintained by{" "}
+          <a href={maintainer} rel="noopener" class="font-medium text-slate-900 underline underline-offset-2">{maintainer.split("/").pop()}</a>.
+          A scan only sees public keys, so we never call an account quantum-safe.
+        </p>
+      </div>
+    </section>
+  </div>
 
   <section id="stay-informed" class="mx-auto max-w-6xl scroll-mt-24 px-4 py-16 sm:px-6">
     <div class="reveal rounded-2xl bg-ink-soft p-8 text-white sm:p-10">

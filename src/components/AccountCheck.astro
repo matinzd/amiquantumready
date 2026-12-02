@@ -5,6 +5,8 @@ import Layout from "../layouts/Layout.astro";
 import SearchForm from "./SearchForm.astro";
 import { SERVICES } from "../data/services";
 import type { Platform } from "../lib/platforms";
+import FaqSection from "./FaqSection.astro";
+import { FAQS, faqJsonLd } from "../data/guide";
 
 interface Props {
   platform: Platform;
@@ -14,15 +16,21 @@ interface Props {
 }
 const { platform, description, scope } = Astro.props;
 const service = SERVICES.find((s) => s.id === platform.id)!;
+const faqs = FAQS[platform.id];
 ---
 
-<Layout title={`${platform.name} SSH key quantum check`} description={description}>
+<Layout
+  title={`${platform.name} SSH key quantum check`}
+  description={description}
+  jsonLd={{ "@context": "https://schema.org", ...faqJsonLd(faqs) }}
+>
   <section class="bg-ink pb-14 pt-12 text-white">
     <div class="stagger mx-auto max-w-6xl px-4 text-center sm:px-6">
       <h1 class="text-3xl font-extrabold tracking-tight sm:text-4xl">{platform.name} SSH key check</h1>
       <p class="mx-auto mt-3 max-w-2xl text-slate-300">
-        Enter a {platform.name} username. We read the account's public SSH keys from the {platform.name} API, identify
-        each algorithm and key size, and rate its quantum risk.
+        Enter a {platform.name} username. This free check reads the account's public SSH and GPG keys from the{" "}
+        {platform.name} API, identifies each algorithm and key size, and rates its quantum risk. The scan runs in your
+        browser, with no sign-in.
       </p>
       <div class="mt-8"><SearchForm service={service} /></div>
     </div>
@@ -54,6 +62,8 @@ const service = SERVICES.find((s) => s.id === platform.id)!;
 
     <div id="state-report" hidden></div>
   </div>
+
+  <div class="mx-auto max-w-5xl px-4 pb-16 sm:px-6"><FaqSection faqs={faqs} reference /></div>
 </Layout>
 
 <script>
