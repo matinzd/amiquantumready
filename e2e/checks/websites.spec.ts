@@ -1,10 +1,19 @@
 import type { Page } from "@playwright/test";
-import { TLS_AMAZON, TLS_CLOUDFLARE } from "../fixtures";
+import { TLS_AMAZON, TLS_CLOUDFLARE, TLS_SHA1_INTERMEDIATE, TLS_UNTRUSTED_ROOT } from "../fixtures";
 import { expect, mockEndpoint, overall, test } from "../test";
 
 const report = (page: Page) => page.locator("#state-report");
 /** The value of a stat box such as "Key exchange". */
 const stat = (page: Page, label: string) => report(page).locator(`p:text-is("${label}") + p`);
+/** The certificate chain, root first. */
+const chain = (page: Page) => report(page).getByRole("list", { name: "Certificate chain, from the root to the server certificate" }).locator(":scope > li");
+/** A fact such as "Public key" in one certificate card. */
+const fact = (item: ReturnType<typeof chain>, term: string) => item.locator(`dt:text-is("${term}") + dd`);
+
+// The fixture certificates expire from late January 2027, so the clock is fixed.
+test.beforeEach(async ({ page }) => {
+  await page.clock.setFixedTime(new Date("2026-12-04T12:00:00Z"));
+});
 
 test("a post-quantum site with an ECDSA chain", async ({ page }) => {
   const requests = await mockEndpoint(page, "/api/tls/", { body: { result: TLS_CLOUDFLARE } });
@@ -16,13 +25,20 @@ test("a post-quantum site with an ECDSA chain", async ({ page }) => {
   await expect(stat(page, "TLS version")).toHaveText("TLS 1.3");
   await expect(stat(page, "Cipher suite")).toHaveText("TLS_AES_256_GCM_SHA384");
 
-  const findings = report(page).locator("article h3");
+  const findings = report(page).locator("section", { has: page.getByRole("heading", { name: "Findings" }) }).locator("article h3");
   await expect(findings).toHaveText(["Certificates a future quantum computer could forge", "Post-quantum key exchange"]);
-  const rows = report(page).locator("tbody tr");
-  await expect(rows).toHaveCount(3);
-  await expect(rows.nth(0)).toContainText("cloudflare.com");
-  await expect(rows.nth(0)).toContainText("ECDSA P-256");
-  await expect(rows.nth(2)).toContainText("GTS Root R4");
+  // Root first, from the trust store; the server certificate last.
+  const items = chain(page);
+  await expect(items).toHaveCount(3);
+  await expect(items.locator("h3")).toHaveText(["Root:GTS Root R4", "Intermediate:WE1", "Server certificate:cloudflare.com"]);
+  await expect(items.nth(0)).toContainText("From our trust store");
+  await expect(fact(items.nth(0), "Signature")).toHaveText("ECDSA with SHA-384 self-signature, not used for trust");
+  await expect(fact(items.nth(1), "Signed by")).toHaveText("GTS Root R4");
+  await expect(fact(items.nth(2), "Public key")).toHaveText("ECDSA P-256");
+  await expect(items.nth(2)).toContainText("Sent by the server");
+  await expect(items.locator("dt", { hasText: "Signed by" })).toHaveCount(2);
+  await expect(report(page)).toContainText("The server also sent GTS Root R4 (signed by GlobalSign Root CA). It is not on this path, so it is not rated.");
+  await expect(report(page).getByText("Expired")).toHaveCount(0);
   await expect(page.locator("#state-error")).toBeHidden();
 
   // The hostname goes only in the POST body, never in the request URL.
@@ -41,7 +57,54 @@ test("a classical site with an RSA 2048 chain", async ({ page }) => {
   await expect(report(page).getByRole("heading", { level: 2, name: "No post-quantum key exchange" })).toBeVisible();
   await expect(stat(page, "Key exchange")).toHaveText("X25519");
   await expect(report(page).locator("article").filter({ hasText: "No post-quantum key exchange" })).toContainText("harvest now, decrypt later");
-  await expect(report(page).locator("tbody tr").first()).toContainText("RSA 2048-bit");
+  const items = chain(page);
+  await expect(items).toHaveCount(3);
+  await expect(fact(items.nth(0), "Public key")).toHaveText("RSA 2048-bit");
+  await expect(items.nth(0)).toContainText("From our trust store");
+  await expect(fact(items.nth(2), "Public key")).toHaveText("RSA 2048-bit");
+});
+
+test("a chain whose root is not found, with expired certificates", async ({ page }) => {
+  await mockEndpoint(page, "/api/tls/", { body: { result: TLS_SHA1_INTERMEDIATE } });
+  await page.goto("/check/websites/#q=sha1-intermediate.badssl.com");
+
+  await expect(overall(page)).toHaveText("Overall: High");
+  const items = chain(page);
+  await expect(items).toHaveCount(3);
+  await expect(items.nth(0).locator("h3")).toHaveText("Root not found");
+  await expect(items.nth(0)).toContainText("The root that signed COMODO SSL CA is not in our trust store, and the server did not send it.");
+  await expect(fact(items.nth(1), "Signature")).toHaveText("RSA with SHA-1");
+  await expect(items.nth(1).getByText("High")).toBeVisible();
+  await expect(fact(items.nth(1), "Valid")).toContainText("Expired");
+  await expect(fact(items.nth(2), "Valid")).toContainText("Expired");
+});
+
+test("a root the server sent that is not in our trust store", async ({ page }) => {
+  await mockEndpoint(page, "/api/tls/", { body: { result: TLS_UNTRUSTED_ROOT } });
+  await page.goto("/check/websites/#q=untrusted-root.badssl.com");
+
+  const items = chain(page);
+  await expect(items).toHaveCount(2);
+  await expect(items.nth(0).locator("h3")).toHaveText("Root:BadSSL Untrusted Root Certificate Authority");
+  await expect(items.nth(0)).toContainText("Sent by the server, not in our trust store");
+  await expect(fact(items.nth(0), "Signature")).not.toContainText("not used for trust");
+  await expect(report(page)).not.toContainText("The root is trusted");
+  await expect(report(page).locator("article", { hasText: "Certificate not trusted" })).toBeVisible();
+});
+
+test("says why the root's signature is not used, for a root in the trust store", async ({ page }) => {
+  await mockEndpoint(page, "/api/tls/", { body: { result: TLS_AMAZON } });
+  await page.goto("/check/websites/#q=amazon.com");
+  await expect(report(page)).toContainText("The root is trusted because it is in the trust store, so its own signature is not used.");
+});
+
+test("marks a certificate that expires soon", async ({ page }) => {
+  await page.clock.setFixedTime(new Date("2027-01-25T00:00:00Z"));
+  await mockEndpoint(page, "/api/tls/", { body: { result: TLS_CLOUDFLARE } });
+  await page.goto("/check/websites/#q=cloudflare.com");
+  // The cloudflare.com leaf is valid to 2027-02-01T23:47:08Z.
+  await expect(fact(chain(page).nth(2), "Valid")).toContainText("Expires in 8 days");
+  await expect(fact(chain(page).nth(1), "Valid")).not.toContainText("Expires");
 });
 
 const errors = [

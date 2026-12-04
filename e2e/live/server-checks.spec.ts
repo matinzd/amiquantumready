@@ -11,6 +11,10 @@ test("cloudflare.com uses X25519MLKEM768", async ({ page }) => {
   await page.goto("/check/websites/#q=cloudflare.com");
   await expect(stat(page, "Key exchange")).toHaveText("X25519MLKEM768");
   await expect(report(page).getByRole("heading", { level: 2 }).first()).toHaveText("Uses post-quantum key exchange");
+  // The server sends a cross-signed GTS Root R4; the path ends at the store's self-signed one.
+  const root = report(page).getByRole("list", { name: "Certificate chain, from the root to the server certificate" }).locator(":scope > li").first();
+  await expect(root.locator("h3")).toHaveText("Root:GTS Root R4");
+  await expect(root).toContainText("From our trust store");
 });
 
 test("amazon.com uses classical key exchange", async ({ page }) => {

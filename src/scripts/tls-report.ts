@@ -10,6 +10,9 @@ import {
   keyLabel,
   protocolLabel,
   signatureLabel,
+  validity,
+  type CertInfo,
+  type CertRole,
   type KeyExchange,
   type TlsFacts,
   type TlsReport,
@@ -38,6 +41,120 @@ const HEADLINE: Record<KeyExchange, string> = {
 const date = (iso: string) => new Date(iso).toLocaleDateString(undefined, { year: "numeric", month: "short", day: "numeric" });
 const code = (text: string) => el("code", "font-mono text-[0.9em]", text);
 
+const ROLE: Record<CertRole, string> = { root: "Root", intermediate: "Intermediate", server: "Server certificate" };
+
+function sourceTag(c: CertInfo): string {
+  if (c.source === "trust-store") return "From our trust store";
+  if (c.role !== "root") return "Sent by the server";
+  return c.inTrustStore ? "Sent by the server, also in our trust store" : "Sent by the server, not in our trust store";
+}
+
+function validityNote(c: CertInfo): HTMLElement | false {
+  const state = validity(c, new Date());
+  if (state === "valid") return false;
+  const days = Math.max(0, Math.ceil((Date.parse(c.validTo) - Date.now()) / 86_400_000));
+  const [style, text] =
+    state === "expired"
+      ? ["bg-red-100 text-red-800", "Expired"]
+      : state === "not-yet-valid"
+        ? ["bg-red-100 text-red-800", "Not valid yet"]
+        : ["bg-amber-100 text-amber-900", `Expires in ${days} day${days === 1 ? "" : "s"}`];
+  return el("span", `ml-2 inline-block rounded-full px-2 py-0.5 text-xs font-semibold ${style}`, text);
+}
+
+/** Hides decoration from screen readers. */
+const decor = (node: HTMLElement) => (node.setAttribute("aria-hidden", "true"), node);
+
+/** One row of a certificate's facts. */
+const fact = (term: string, ...value: (Node | string | false)[]) =>
+  el("div", "contents", el("dt", "text-slate-500", term), el("dd", "min-w-0 break-words text-slate-800", ...value));
+
+function certCard(c: CertInfo, selfSignedLeaf: boolean): HTMLElement {
+  const a = assessCert(c);
+  const role = selfSignedLeaf ? "Server certificate, self-signed" : ROLE[c.role];
+  const signature =
+    c.role === "root"
+      ? el("span", "", code(signatureLabel(c)), c.inTrustStore ? " self-signature, not used for trust" : " self-signature")
+      : selfSignedLeaf
+        ? el("span", "", code(signatureLabel(c)), " self-signature")
+        : code(signatureLabel(c));
+  return el(
+    "article",
+    "min-w-0 rounded-xl border border-slate-200 bg-white p-4 sm:p-5",
+    el(
+      "div",
+      "flex flex-wrap items-center gap-2",
+      el("h3", "min-w-0 flex-1 basis-56", el("span", "block text-sm text-slate-500", role, el("span", "sr-only", ":")), el("span", "block font-semibold break-words", c.subject)),
+      badge(a.severity),
+    ),
+    el("p", "mt-2", el("span", "inline-block rounded-full border border-slate-300 px-2 py-0.5 text-xs text-slate-600", sourceTag(c))),
+    el(
+      "dl",
+      "mt-3 grid grid-cols-[auto_minmax(0,1fr)] gap-x-4 gap-y-1.5 text-sm",
+      c.role !== "root" && !selfSignedLeaf && fact("Signed by", c.issuer),
+      fact("Public key", code(keyLabel(c))),
+      fact("Signature", signature),
+      fact("Valid", `${date(c.validFrom)} to ${date(c.validTo)}`, validityNote(c)),
+    ),
+    el("p", "mt-3 text-xs leading-relaxed text-slate-500", a.summary),
+  );
+}
+
+/** The chain as an ordered list from the root down to the server certificate. */
+function chainList(f: TlsFacts): HTMLElement {
+  const certs = [...f.certificates].reverse();
+  const selfSignedLeaf = f.rootFound && f.certificates.length === 1;
+  const top = f.certificates[f.certificates.length - 1];
+  const items: { card: HTMLElement; node: string }[] = [];
+  if (!f.rootFound && top) {
+    items.push({
+      node: "border-dashed border-slate-400 bg-white",
+      card: el(
+        "div",
+        "rounded-xl border border-dashed border-slate-400 bg-slate-50 p-4 text-sm text-slate-700 sm:p-5",
+        el("h3", "font-semibold text-slate-900", f.authorized ? "Root not shown" : "Root not found"),
+        el(
+          "p",
+          "mt-1",
+          f.authorized
+            ? `We could not rebuild the path up to the root above ${top.subject}.`
+            : `The root that signed ${top.subject} is not in our trust store, and the server did not send it. Browsers may not trust this chain.`,
+        ),
+      ),
+    });
+  }
+  for (const c of certs) {
+    items.push({ node: c.role === "root" ? "border-ink bg-ink" : "border-ink bg-white", card: certCard(c, selfSignedLeaf) });
+  }
+  const list = el(
+    "ol",
+    "mt-3",
+    ...items.map(({ card, node }, i) => {
+      const last = i === items.length - 1;
+      const dashed = !f.rootFound && i === 0;
+      return el(
+        "li",
+        "relative pl-8",
+        // The spine and node are decoration; the "Signed by" row carries the relation for screen readers.
+        decor(el("span", `absolute top-0 left-3 w-px ${dashed ? "border-l border-dashed border-slate-400" : "bg-slate-300"} ${last ? "h-6" : "bottom-0"}`)),
+        decor(el("span", `absolute top-6 left-3 size-3 -translate-x-1/2 -translate-y-1/2 rounded-full border-2 ${node}`)),
+        card,
+        !last &&
+          decor(
+            el(
+              "div",
+              "flex h-10 items-center gap-2 text-xs text-slate-500",
+              el("span", "absolute left-3 -translate-x-1/2 bg-[#f6f7f9] py-0.5 leading-none text-slate-400", "\u2193"),
+              el("span", "", dashed ? "would have signed" : "signed"),
+            ),
+          ),
+      );
+    }),
+  );
+  list.setAttribute("aria-label", "Certificate chain, from the root to the server certificate");
+  return list;
+}
+
 function render(host: string, f: TlsFacts, r: TlsReport): HTMLElement {
   const sev: Severity = r.overall;
   const banner = el(
@@ -56,48 +173,24 @@ function render(host: string, f: TlsFacts, r: TlsReport): HTMLElement {
     stat("Cipher suite", f.cipher, true),
   );
 
-  const th = (h: string) => el("th", "px-4 py-2 font-medium", h);
-  const table =
-    f.certificates.length > 0 &&
-    section(
-      "Certificate chain",
-      el(
-        "div",
-        "mt-3 overflow-x-auto rounded-xl border border-slate-200 bg-white",
-        el(
-          "table",
-          "w-full text-left text-sm",
-          el("thead", "bg-slate-50 text-slate-500", el("tr", "", ...["Certificate", "Public key", "Signature", "Valid", "Rating"].map(th))),
-          el(
-            "tbody",
-            "divide-y divide-slate-100",
-            ...f.certificates.map((c, i) => {
-              const a = assessCert(c);
-              return el(
-                "tr",
-                "align-top",
-                el(
-                  "td",
-                  "px-4 py-3",
-                  el("p", "font-medium break-words", c.subject),
-                  el("p", "mt-0.5 text-xs text-slate-500", i === 0 ? "Server certificate" : "Intermediate", `, issued by ${c.issuer}`),
-                ),
-                el("td", "px-4 py-3 whitespace-nowrap", code(keyLabel(c))),
-                el("td", "px-4 py-3 whitespace-nowrap", code(signatureLabel(c))),
-                el("td", "px-4 py-3 whitespace-nowrap text-slate-600", `${date(c.validFrom)} to ${date(c.validTo)}`),
-                el("td", "px-4 py-3", badge(a.severity), el("p", "mt-1 min-w-48 text-xs text-slate-500", a.summary)),
-              );
-            }),
-          ),
-        ),
-      ),
+  const trustedRoot = f.certificates.some((c) => c.role === "root" && c.inTrustStore);
+  const table = section(
+    "Certificate chain",
+    chainList(f),
+    f.unused.length > 0 &&
       el(
         "p",
-        "mt-2 text-sm text-slate-500",
-        "The certificates the server sent, server certificate first. Root certificates are left out, because browsers already have them. The signature on each certificate was made by its issuer.",
+        "mt-3 text-sm text-slate-600",
+        `The server also sent ${f.unused.map((u) => `${u.subject} (signed by ${u.issuer})`).join(", ")}. ${f.unused.length === 1 ? "It is" : "They are"} not on this path, so ${f.unused.length === 1 ? "it is" : "they are"} not rated. Servers often send such certificates so that older clients can reach a root they know.`,
       ),
-    );
-
+    el(
+      "p",
+      "mt-2 text-sm text-slate-500",
+      "Read from the top: each certificate signs the one below it.",
+      trustedRoot && " The root is trusted because it is in the trust store, so its own signature is not used.",
+      " Our server rebuilt this path from the certificates the server sent and the trust store in Node.js (the Mozilla list), the same way OpenSSL does.",
+    ),
+  );
   const scope = el(
     "aside",
     "mt-8 rounded-xl border border-slate-200 bg-slate-50 p-5 text-sm leading-relaxed text-slate-600",
