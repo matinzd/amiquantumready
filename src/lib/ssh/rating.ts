@@ -2,6 +2,10 @@
 // I/O and no Node.js imports, so the browser report can use this file.
 //
 // Sources (checked 2026-12-04):
+//   Post-quantum hybrid key exchange names: OpenSSH 9.0, 9.9 and 10.0 release
+//     notes (sntrup761x25519, mlkem768x25519) and draft-ietf-sshm-mlkem-hybrid-kex
+//     section 2.3 (mlkem768nistp256-sha256, mlkem1024nistp384-sha384).
+//   RFC 9142 lists ecdh-sha2-* (any curve) as MAY, so it is classical here.
 //   RFC 9142 (key exchange guidance). Section 6: "MUST NOT" entries are
 //     disallowed, "SHOULD NOT" entries are deprecated. Both are High here.
 //     diffie-hellman-group14-sha1 is "MAY" ("put at the end of the list"),
@@ -84,15 +88,16 @@ const DSA_HOST_KEY = new Set(["ssh-dss", "ssh-dss-cert-v01@openssh.com"]);
 
 const RC4_CIPHERS = new Set(["arcfour", "arcfour128", "arcfour256"]);
 const BLOCK64_CIPHERS = new Set(["3des-cbc", "blowfish-cbc", "cast128-cbc"]);
-const LEGACY_MACS = new Set(
-  ["hmac-md5", "hmac-md5-96", "hmac-sha1-96"].flatMap((n) => [n, `${n}-etm@openssh.com`]).concat("hmac-ripemd160", "hmac-ripemd160@openssh.com", "hmac-ripemd160-etm@openssh.com"),
-);
+/** OpenSSH 7.2: "MD5-based and truncated HMAC algorithms" disabled by default. */
+const MD5_TRUNCATED_MACS = new Set(["hmac-md5", "hmac-md5-96", "hmac-sha1-96"].flatMap((n) => [n, `${n}-etm@openssh.com`]));
+/** OpenSSH 7.6: "remove support for the hmac-ripemd160 MAC". */
+const RIPEMD_MACS = new Set(["hmac-ripemd160", "hmac-ripemd160@openssh.com", "hmac-ripemd160-etm@openssh.com"]);
 
 export function rateKex(name: string): Rated {
   if (PQ_KEX.has(name)) return { name, mark: "post-quantum", severity: null };
   if (DEPRECATED_KEX.has(name) || DEPRECATED_GSS_KEX.test(name)) return { name, mark: "legacy", severity: "high" };
   if (SHA1_KEX.has(name)) return { name, mark: "legacy", severity: "info" };
-  if (CLASSICAL_KEX.has(name) || CLASSICAL_GSS_KEX.test(name)) return { name, mark: "quantum-vulnerable", severity: "moderate" };
+  if (CLASSICAL_KEX.has(name) || CLASSICAL_GSS_KEX.test(name) || name.startsWith("ecdh-sha2-")) return { name, mark: "quantum-vulnerable", severity: "moderate" };
   if (KEX_SIGNALS.has(name)) return { name, mark: "signal", severity: null };
   return { name, mark: "unknown", severity: "info" };
 }
@@ -111,7 +116,7 @@ export function rateCipher(name: string): Rated {
 
 export function rateMac(name: string): Rated {
   if (name === "none") return { name, mark: "legacy", severity: "high" };
-  if (LEGACY_MACS.has(name)) return { name, mark: "legacy", severity: "info" };
+  if (MD5_TRUNCATED_MACS.has(name) || RIPEMD_MACS.has(name)) return { name, mark: "legacy", severity: "info" };
   return { name, mark: "ok", severity: null };
 }
 
@@ -228,7 +233,8 @@ export function buildSshServerReport(r: SshServerResult): SshServerReport {
   if (badMacs.length > 0) {
     const none = badMacs.includes("none");
     const why = [
-      badMacs.some((n) => LEGACY_MACS.has(n)) && "OpenSSH turned off MD5-based and truncated MACs by default in version 7.2, as legacy algorithms",
+      badMacs.some((n) => MD5_TRUNCATED_MACS.has(n)) && "OpenSSH turned off MD5-based and truncated MACs by default in version 7.2, as legacy algorithms",
+      badMacs.some((n) => RIPEMD_MACS.has(n)) && "OpenSSH removed `hmac-ripemd160` in version 7.6",
       none && "`none` means no integrity protection",
     ].filter(Boolean);
     add(none ? "high" : "info", "Legacy MAC algorithms offered", `This server offers ${names(badMacs)}. ${why.join("; ")}. This is not a quantum issue.`);

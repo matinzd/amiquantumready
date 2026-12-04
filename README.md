@@ -28,8 +28,8 @@ SSH server ratings (`src/lib/ssh/rating.ts`, sources checked 2026-12-04). The se
 
 | Algorithms offered | Rating | Source |
 | --- | --- | --- |
-| `mlkem768x25519-sha256`, `mlkem768nistp256-sha256`, `mlkem1024nistp384-sha384`, `sntrup761x25519-sha512` (and `@openssh.com`) | No findings (post-quantum hybrid) | OpenSSH 9.0, 9.9 and 10.0 release notes |
-| Only classical key exchange (Curve25519, ECDH, Diffie-Hellman) | Moderate (harvest now, decrypt later) | |
+| `mlkem768x25519-sha256`, `mlkem768nistp256-sha256`, `mlkem1024nistp384-sha384`, `sntrup761x25519-sha512` (and `@openssh.com`) | No findings (post-quantum hybrid) | OpenSSH 9.0, 9.9 and 10.0 release notes; draft-ietf-sshm-mlkem-hybrid-kex section 2.3 |
+| Only classical key exchange (Curve25519, ECDH including any `ecdh-sha2-*`, Diffie-Hellman) | Moderate (harvest now, decrypt later) | |
 | `diffie-hellman-group1-sha1`, `diffie-hellman-group-exchange-sha1`, `gss-group1-sha1-*`, `gss-gex-sha1-*`, `gss-group14-sha1-*` | High | RFC 9142: SHOULD NOT ("deprecated", section 6) |
 | `rsa1024-sha1` | High | RFC 9142: MUST NOT |
 | `diffie-hellman-group14-sha1` | Informational | RFC 9142: MAY, "put at the end of the list" |
@@ -39,7 +39,8 @@ SSH server ratings (`src/lib/ssh/rating.ts`, sources checked 2026-12-04). The se
 | `arcfour`, `arcfour128`, `arcfour256` | High (legacy) | RFC 8758: MUST NOT |
 | `3des-cbc`, `blowfish-cbc`, `cast128-cbc` | High (legacy) | OpenSSH 7.4 ("64-bit block ciphers are not safe"); 7.6 removed Blowfish and CAST |
 | `none` cipher or MAC | High (legacy) | RFC 4253 sections 6.3 and 6.4: NOT RECOMMENDED |
-| `hmac-md5*`, `hmac-sha1-96*`, `hmac-ripemd160*` | Informational (legacy) | OpenSSH 7.2 disabled them by default; no practical attack on these HMACs is known |
+| `hmac-md5*`, `hmac-sha1-96*` | Informational (legacy) | OpenSSH 7.2 disabled "MD5-based and truncated" MACs by default; no practical attack on these HMACs is known |
+| `hmac-ripemd160*` | Informational (legacy) | OpenSSH 7.6 removed it; no practical attack on this HMAC is known |
 
 The check reads only the server's KEXINIT message, so it sees which host key algorithms are offered, not the host key itself or its size.
 

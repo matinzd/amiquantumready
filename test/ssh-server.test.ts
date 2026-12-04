@@ -105,6 +105,10 @@ describe("buildSshServerReport", () => {
     expect(cipher.detail).toMatch(/not a quantum issue/);
     expect(report.findings.find((f) => f.title === "Legacy MAC algorithms offered")?.severity).toBe("info");
     expect(buildSshServerReport({ ...base, macs: ["none"] }).overall).toBe("high");
+    const ripemd = buildSshServerReport({ ...base, macs: ["hmac-ripemd160"] }).findings.find((f) => f.title === "Legacy MAC algorithms offered")!;
+    expect(ripemd.detail).toMatch(/7\.6/);
+    expect(ripemd.detail).not.toMatch(/MD5/);
+    expect(rateKex("ecdh-sha2-1.3.132.0.10").severity).toBe("moderate");
   });
 
   it("never calls a server quantum-safe", () => {

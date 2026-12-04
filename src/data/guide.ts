@@ -77,7 +77,7 @@ export const FAQS = {
   "ssh-servers": [
     {
       q: "How do I check if my SSH server is quantum ready?",
-      a: "Enter the server's hostname or public IP address in the search box. Our server connects to port 22, reads the server's first key exchange message and closes the connection, without signing in. The report marks each key exchange, host key, cipher and MAC algorithm the server offers as post-quantum, quantum-vulnerable or legacy.",
+      a: "Enter the server's hostname or public IP address in the search box. Our server connects to port 22, reads the server's first key exchange message and closes the connection, without signing in. The report lists every key exchange, host key, cipher and MAC algorithm the server offers, and marks each one it can rate as post-quantum, quantum-vulnerable or legacy.",
     },
     {
       q: "Which SSH servers support post-quantum key exchange?",
