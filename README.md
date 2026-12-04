@@ -90,7 +90,7 @@ src/
                         ServiceCard, FaqSection, Notice, Logo
   pages/check/<id>.astro       One page per available check
   pages/check/[service].astro  "Coming soon" page for every other service
-  pages/api/tls.ts, ssh.ts     The only on-demand routes: POST endpoints for the server checks
+  pages/api/tls.ts, ssh.ts     POST endpoints for the server checks, rendered on demand
   pages/privacy.astro          Privacy policy. Update it when the site sends data anywhere new.
   layouts/Layout.astro         Shared layout, SEO tags, header menu, Vercel Web Analytics and its URL filter
 test/                   Vitest tests. Fixtures come from real tools (ssh-keygen,

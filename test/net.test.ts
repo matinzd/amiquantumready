@@ -176,6 +176,13 @@ describe("connect helpers", () => {
     close();
   });
 
+  it("reports a timeout when a silent server's socket is destroyed on abort", async () => {
+    const { socket, close } = await serve(() => {});
+    setTimeout(() => socket.destroy(new NetError("timeout", "Too slow.")), 20);
+    await expect(readUntil(socket, () => false)).rejects.toMatchObject({ kind: "timeout" });
+    close();
+  });
+
   it("rejects when the server closes first", async () => {
     const { socket, close } = await serve((s) => s.end("partial"));
     await expect(readUntil(socket, () => false)).rejects.toMatchObject({ kind: "network" });
@@ -222,6 +229,11 @@ describe("handle", () => {
     expect([crash.status, body.error.kind]).toEqual([500, "internal"]);
     expect(body.error.message).not.toContain("1.1.1.1");
   });
+
+  it("stops a check that ignores the signal at the deadline", async () => {
+    const res = await handle(post('{"host":"1.1.1.1"}'), () => new Promise(() => {}));
+    expect([res.status, (await res.json()).error.kind]).toEqual([504, "timeout"]);
+  }, 12000);
 
   it("aborts the signal after the check returns", async () => {
     let seen: AbortSignal | undefined;

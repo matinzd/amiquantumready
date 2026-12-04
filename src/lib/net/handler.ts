@@ -77,7 +77,7 @@ export async function handle<T>(request: Request, check: Check<T>): Promise<Resp
   const signal = AbortSignal.any([AbortSignal.timeout(TIMEOUT_MS), controller.signal]);
   try {
     const target = await abortable(vet(host), signal);
-    return json(200, { result: await check(target, signal) });
+    return json(200, { result: await abortable(check(target, signal), signal) });
   } catch (e) {
     const error = e instanceof NetError ? e : new NetError("internal", "The check failed. Try again later.");
     return failure(STATUS[error.kind], error.kind, error.message);
