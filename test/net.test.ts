@@ -1,8 +1,8 @@
 import { createServer, connect as tcpConnect, type AddressInfo } from "node:net";
 import { describe, expect, it } from "vitest";
 import { normalizeHost, NetError } from "../src/lib/net/host";
-import { isPublicAddress, vet, type Resolve } from "../src/lib/net/guard";
-import { abortable, readUntil, toNetError } from "../src/lib/net/connect";
+import { isPublicAddress, resolveDns, vet, type Resolve } from "../src/lib/net/guard";
+import { abortable, noIpv6, readUntil, toNetError } from "../src/lib/net/connect";
 import { handle, notAllowed } from "../src/lib/net/handler";
 
 describe("normalizeHost", () => {
@@ -258,5 +258,44 @@ describe("handle", () => {
     const res = notAllowed();
     expect(res.status).toBe(405);
     expect(res.headers.get("allow")).toBe("POST");
+  });
+});
+
+describe("noIpv6", () => {
+  const v6 = { host: "ipv6.example", address: "2606:4700::1111", family: 6 as const };
+  const v4 = { host: "example.com", address: "93.184.215.14", family: 4 as const };
+  const fail = (code: string) => toNetError(Object.assign(new Error("x"), { code }));
+
+  it.each(["ENETUNREACH", "EHOSTUNREACH", "EADDRNOTAVAIL"])("explains %s for an IPv6-only host", (code) => {
+    const e = noIpv6(fail(code), v6) as NetError;
+    expect(e.kind).toBe("network");
+    expect(e.message).toBe("This host has only IPv6 addresses, and our server cannot reach IPv6 yet.");
+  });
+
+  it("leaves IPv4 targets and other errors alone", () => {
+    const unreachable = fail("ENETUNREACH");
+    expect(noIpv6(unreachable, v4)).toBe(unreachable);
+    const refused = fail("ECONNREFUSED");
+    expect(noIpv6(refused, v6)).toBe(refused);
+  });
+});
+
+describe("resolveDns", () => {
+  it("cancels its queries when the signal aborts", async () => {
+    const controller = new AbortController();
+    const start = Date.now();
+    const lookup = resolveDns("example.com", controller.signal).catch((e: NetError) => e);
+    controller.abort();
+    const e = await lookup;
+    expect(e).toBeInstanceOf(NetError);
+    expect(((e as NetError).cause as NodeJS.ErrnoException).code).toBe("ECANCELLED");
+    expect(Date.now() - start).toBeLessThan(500);
+  });
+
+  it("passes the signal from vet to the resolver", async () => {
+    const seen: (AbortSignal | undefined)[] = [];
+    const signal = new AbortController().signal;
+    await vet("example.com", async (_host, s) => (seen.push(s), { v4: ["93.184.215.14"], v6: [] }), signal);
+    expect(seen).toEqual([signal]);
   });
 });

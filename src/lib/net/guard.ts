@@ -93,8 +93,8 @@ export interface Target {
   family: 4 | 6;
 }
 
-/** Returns the A and AAAA addresses of `host`. Both lists can be empty. */
-export type Resolve = (host: string) => Promise<{ v4: string[]; v6: string[] }>;
+/** Returns the A and AAAA addresses of `host`. Both lists can be empty. Stops when `signal` aborts. */
+export type Resolve = (host: string, signal?: AbortSignal) => Promise<{ v4: string[]; v6: string[] }>;
 
 const NO_RECORDS = new Set(["ENOTFOUND", "ENODATA"]);
 
@@ -102,8 +102,11 @@ const NO_RECORDS = new Set(["ENOTFOUND", "ENODATA"]);
  * Asks DNS directly (A and AAAA, through the system's DNS servers). It does
  * not read /etc/hosts. The trailing dot stops search domains from being added.
  */
-export const resolveDns: Resolve = async (host) => {
+export const resolveDns: Resolve = async (host, signal) => {
   const resolver = new Resolver({ timeout: 3000, tries: 2 });
+  // On abort, cancel the queries so they do not keep running after the response.
+  const cancel = () => resolver.cancel();
+  signal?.addEventListener("abort", cancel, { once: true });
   const query = async (rrtype: "A" | "AAAA") => {
     try {
       return rrtype === "A" ? await resolver.resolve4(`${host}.`) : await resolver.resolve6(`${host}.`);
@@ -112,20 +115,24 @@ export const resolveDns: Resolve = async (host) => {
       throw new NetError("network", "The DNS lookup failed. Try again later.", { cause: e });
     }
   };
-  const [v4, v6] = await Promise.all([query("A"), query("AAAA")]);
-  return { v4, v6 };
+  try {
+    const [v4, v6] = await Promise.all([query("A"), query("AAAA")]);
+    return { v4, v6 };
+  } finally {
+    signal?.removeEventListener("abort", cancel);
+  }
 };
 
 /**
  * Validates and resolves user input. Rejects the host if any of its addresses
  * is not public, so a name that mixes public and private addresses is refused.
  */
-export async function vet(input: string, resolve: Resolve = resolveDns): Promise<Target> {
+export async function vet(input: string, resolve: Resolve = resolveDns, signal?: AbortSignal): Promise<Target> {
   const host = normalizeHost(input);
   if (!host) throw new NetError("invalid", "Enter a hostname such as example.com, without https:// or a port.");
 
   const family = isIP(host);
-  const { v4, v6 } = family === 4 ? { v4: [host], v6: [] } : family === 6 ? { v4: [], v6: [host] } : await resolve(host);
+  const { v4, v6 } = family === 4 ? { v4: [host], v6: [] } : family === 6 ? { v4: [], v6: [host] } : await resolve(host, signal);
   if (v4.length + v6.length === 0) throw new NetError("not-found", "This name has no IPv4 or IPv6 address in DNS.");
   if (![...v4, ...v6].every(isPublicAddress)) {
     throw new NetError("blocked", "This host points to a private or reserved address, so we do not connect to it.");

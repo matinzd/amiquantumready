@@ -3,7 +3,7 @@
 // file never logs anything.
 
 import { abortable, TIMEOUT_MS } from "./connect";
-import { vet, type Target } from "./guard";
+import { resolveDns, vet, type Target } from "./guard";
 import { NetError, type NetErrorKind } from "./host";
 
 /** A server-side check. It must stop when `signal` aborts and must not log. */
@@ -76,7 +76,7 @@ export async function handle<T>(request: Request, check: Check<T>): Promise<Resp
   const controller = new AbortController();
   const signal = AbortSignal.any([AbortSignal.timeout(TIMEOUT_MS), controller.signal]);
   try {
-    const target = await abortable(vet(host), signal);
+    const target = await abortable(vet(host, resolveDns, signal), signal);
     return json(200, { result: await abortable(check(target, signal), signal) });
   } catch (e) {
     const error = e instanceof NetError ? e : new NetError("internal", "The check failed. Try again later.");

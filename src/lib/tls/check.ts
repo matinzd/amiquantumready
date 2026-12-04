@@ -20,6 +20,9 @@ export function handshakeError(e: unknown): unknown {
   if (code === "ERR_SSL_DH_KEY_TOO_SMALL") {
     return new NetError("network", "The server uses a Diffie-Hellman key below 2048 bits, which is too weak today (NIST SP 800-131A), so we do not connect with it.", { cause: e });
   }
+  if (code === "ERR_SSL_EXCESSIVE_MESSAGE_SIZE") {
+    return new NetError("network", "The server sent a certificate list larger than our TLS library accepts (100 KiB), so the check stopped.", { cause: e });
+  }
   if (/WRONG_VERSION_NUMBER|PACKET_LENGTH_TOO_LONG|RECORD_LAYER_FAILURE/.test(code)) {
     return new NetError("network", "The server on port 443 did not answer with TLS.", { cause: e });
   }
@@ -39,10 +42,11 @@ function chain(socket: TLSSocket): Buffer[] {
   return ders;
 }
 
-export async function checkTls(target: Target, signal: AbortSignal): Promise<TlsFacts> {
+/** `port` exists only for tests against a local server; the endpoint never passes it. */
+export async function checkTls(target: Target, signal: AbortSignal, port?: number): Promise<TlsFacts> {
   let socket: TLSSocket;
   try {
-    socket = await connectTls(target, signal);
+    socket = await connectTls(target, signal, {}, port);
   } catch (e) {
     throw handshakeError(e);
   }

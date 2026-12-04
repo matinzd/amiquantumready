@@ -88,6 +88,10 @@ export const FAQS = {
       a: "Our check offered X25519MLKEM768 and the server chose a classic method, such as X25519. Someone who records this traffic today could decrypt it later with a large quantum computer. The site owner can enable X25519MLKEM768 on the server or CDN. It needs TLS 1.3, and servers built with OpenSSL 3.5 or later offer it by default.",
     },
     {
+      q: "Why can the website check not reach a site?",
+      a: "The check only connects to port 443, and only to public addresses. A host with only IPv6 addresses cannot be checked yet, because our server cannot reach IPv6. When a host has both, the check uses IPv4.",
+    },
+    {
       q: "Does the website check store the hostname?",
       a: "No. Our server receives the hostname, connects to it once on port 443 and sends back the result. It stores nothing and does not log the hostname. It does not connect to private or reserved addresses, such as a home or company network.",
     },
@@ -115,7 +119,7 @@ export const FAQS = {
     },
     {
       q: "Why does the check fail for my server?",
-      a: "The check only connects to port 22, and only to public addresses. A server on another port, behind a firewall, or on a private network cannot be checked.",
+      a: "The check only connects to port 22, and only to public addresses. A server on another port, behind a firewall, or on a private network cannot be checked. A host with only IPv6 addresses cannot be checked yet, because our server cannot reach IPv6. When a host has both, the check uses IPv4.",
     },
   ],
   browser: [

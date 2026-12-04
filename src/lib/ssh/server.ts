@@ -49,8 +49,9 @@ export async function readServer(socket: Socket): Promise<SshServerResult> {
   }
 }
 
-export async function checkSsh(target: Target, signal: AbortSignal): Promise<SshServerResult> {
-  const socket = await connectSsh(target, signal);
+/** `port` exists only for tests against a local server; the endpoint never passes it. */
+export async function checkSsh(target: Target, signal: AbortSignal, port?: number): Promise<SshServerResult> {
+  const socket = await connectSsh(target, signal, port);
   try {
     return await readServer(socket);
   } finally {
