@@ -142,7 +142,7 @@ export function buildSshServerReport(r: SshServerResult): SshServerReport {
   const classicalKex = pick(r.kex, rateKex, (x) => x.mark === "quantum-vulnerable" || x.mark === "legacy");
   if (pqKex.length > 0) {
     const clients: string[] = [];
-    if (pqKex.some((n) => n.startsWith("sntrup761"))) clients.push("OpenSSH 9.0 and later use `sntrup761x25519-sha512` by default");
+    if (pqKex.includes("sntrup761x25519-sha512@openssh.com")) clients.push("OpenSSH 9.0 to 9.9 use `sntrup761x25519-sha512@openssh.com` by default");
     if (pqKex.includes("mlkem768x25519-sha256")) clients.push("OpenSSH 9.9 and later support `mlkem768x25519-sha256`, and 10.0 and later prefer it");
     add(
       "none",

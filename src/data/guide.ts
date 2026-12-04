@@ -29,7 +29,7 @@ export const FAQS = {
   home: [
     {
       q: "What does Am I Quantum Ready check?",
-      a: "It checks the public SSH and GPG keys on a GitHub or GitLab.com account, the PGP key published for an email address, the DNSSEC keys of a domain, and the TLS key exchange of your browser. For each key, it names the algorithm and key size and rates the quantum risk. The tool is free and needs no sign-in.",
+      a: "It checks the public SSH and GPG keys on a GitHub or GitLab.com account, the PGP key published for an email address, the DNSSEC keys of a domain, the algorithms an SSH server offers, and the TLS key exchange of your browser. For each key, it names the algorithm and key size and rates the quantum risk. The tool is free and needs no sign-in.",
     },
     {
       q: "How do I check if my domain is quantum ready?",
@@ -74,6 +74,28 @@ export const FAQS = {
       a: "Yes. RFC 9980 adds post-quantum algorithms to OpenPGP: ML-KEM for encryption, and ML-DSA and SLH-DSA for signatures. When your OpenPGP software supports it, add an ML-KEM-768+X25519 encryption subkey.",
     },
   ],
+  "ssh-servers": [
+    {
+      q: "How do I check if my SSH server is quantum ready?",
+      a: "Enter the server's hostname or public IP address in the search box. Our server connects to port 22, reads the server's first key exchange message and closes the connection, without signing in. The report marks each key exchange, host key, cipher and MAC algorithm the server offers as post-quantum, quantum-vulnerable or legacy.",
+    },
+    {
+      q: "Which SSH servers support post-quantum key exchange?",
+      a: `OpenSSH 9.0 and later offer a hybrid of NTRU Prime and X25519, and OpenSSH 9.9 and later also offer a hybrid of ML-KEM-768 (FIPS 203) and X25519, which OpenSSH 10.0 clients prefer. As of ${GITHUB.checked}, github.com and gitlab.com offer hybrid ML-KEM key exchange. The client picks the method, so an old client still uses a classic one.`,
+    },
+    {
+      q: "Why are the host keys rated quantum-vulnerable?",
+      a: "A large future quantum computer could forge RSA, ECDSA and Ed25519 signatures and so impersonate the server. It would have to do this during the connection, so sessions recorded today are not at risk from the host key. The key exchange protects recorded sessions.",
+    },
+    {
+      q: "Why does the report not show my host key size?",
+      a: "The check reads only the list of algorithms the server offers, and stops before the key exchange. The server sends its host key later in the key exchange, so the report cannot show the key itself or its size.",
+    },
+    {
+      q: "Why does the check fail for my server?",
+      a: "The check only connects to port 22, and only to public addresses. A server on another port, behind a firewall, or on a private network cannot be checked.",
+    },
+  ],
   browser: [
     {
       q: "How do I check if my browser uses post-quantum encryption?",
@@ -96,7 +118,7 @@ export const faqJsonLd = (faqs: Faq[]) => ({
   mainEntity: faqs.map((f) => ({ "@type": "Question", name: f.q, acceptedAnswer: { "@type": "Answer", text: f.a } })),
 });
 
-/** One row per check. Algorithm lists come from src/lib/{assess,openpgp,dnssec,browser}.ts. */
+/** One row per check. Algorithm lists come from src/lib/{assess,openpgp,dnssec,browser}.ts and src/lib/ssh/rating.ts. */
 export const ALGORITHM_ROWS = [
   {
     check: "SSH keys on GitHub and GitLab.com",
@@ -115,6 +137,12 @@ export const ALGORITHM_ROWS = [
     href: "/check/domain/",
     vulnerable: "RSA, ECDSA, Ed25519, Ed448",
     postQuantum: "No standard yet. ML-DSA-44 (FIPS 204) is in IANA's registry as algorithm 18, but it is experimental.",
+  },
+  {
+    check: "SSH servers (key exchange and host keys)",
+    href: "/check/ssh-servers/",
+    vulnerable: "Classic key exchange (Curve25519, ECDH, Diffie-Hellman), RSA, ECDSA and Ed25519 host keys",
+    postQuantum: "Hybrid key exchange with ML-KEM-768 (FIPS 203) or NTRU Prime. For host keys, OpenSSH 10.6 added a hybrid of ML-DSA-44 (FIPS 204) and Ed25519.",
   },
   {
     check: "TLS key exchange of your browser",

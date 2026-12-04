@@ -92,10 +92,14 @@ export const SERVICES: Service[] = [
     id: "ssh-servers",
     name: "SSH servers",
     description: "Check which key exchange and host key algorithms a server offers.",
-    status: "coming-soon",
+    status: "available",
     inputLabel: "Host",
     placeholder: "ssh.example.com",
-    checks: ["Post-quantum hybrid key exchange support", "Host key algorithms", "Legacy algorithms"],
+    checks: [
+      "Post-quantum hybrid key exchange (ML-KEM or NTRU Prime, combined with a classic method)",
+      "Host key algorithms the server offers",
+      "Legacy key exchange methods, ciphers and MACs",
+    ],
     icon: "M4 5h16a1 1 0 0 1 1 1v12a1 1 0 0 1-1 1H4a1 1 0 0 1-1-1V6a1 1 0 0 1 1-1Zm3 5 3 2-3 2m5 0h5",
   },
   {
