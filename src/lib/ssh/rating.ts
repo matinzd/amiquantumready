@@ -2,31 +2,35 @@
 // I/O and no Node.js imports, so the browser report can use this file.
 //
 // The client chooses from the server's offer, and current clients never choose
-// a legacy algorithm when a better one is offered. So legacy names are High
-// only when a category (key exchange, host key, cipher, MAC) has no other
-// option, and every client must use a weak algorithm. Next to acceptable
-// options they are Informational: offered for old clients.
+// a legacy algorithm when a better one is offered. So each list (key exchange,
+// host key, cipher, MAC) is rated by what a current client gets:
+//   - Legacy names next to acceptable options: Informational, offered for old clients.
+//   - Only legacy names, but not all weak: Informational; current clients may fail to connect.
+//   - Only weak names: High, because every client must use a weak algorithm.
 //
-// Weak means one of these sources says so (checked 2026-12-04):
-//   RFC 9142 (key exchange): "MUST NOT" (rsa1024-sha1) or "SHOULD NOT",
-//     which section 6 calls deprecated (diffie-hellman-group1-sha1,
-//     diffie-hellman-group-exchange-sha1, gss-*-sha1-*).
-//   RFC 8332 section 1: "ssh-rsa" (RSA with SHA-1) and "ssh-dss" are "now
-//     considered deficient"; section 5.2: implementations "SHOULD start to
-//     disable 'ssh-rsa' in their default configurations". OpenSSH 8.8 disabled
-//     RSA/SHA-1 signatures by default ("SHA-1 ... is cryptographically
-//     broken"). OpenSSH 7.0 disabled ssh-dss by default, and 10.0 removed "the
-//     weak DSA signature algorithm".
-//   RFC 8758: arcfour, arcfour128 and arcfour256 "MUST NOT be used".
-//   OpenSSH 7.6 removed the blowfish and CAST ciphers and hmac-ripemd160.
-//   RFC 4253 sections 6.3 and 6.4: the "none" cipher and MAC are "NOT RECOMMENDED".
-// Legacy but not weak, so never more than Informational:
-//   diffie-hellman-group14-sha1: RFC 9142 "MAY" ("put at the end of the list");
-//     OpenSSH 8.2 removed it from the default proposal.
-//   3des-cbc: RFC 4253 lists it as REQUIRED; OpenSSH 7.4 removed it from the
-//     client's default proposal ("64-bit block ciphers are not safe").
-//   MD5-based and truncated MACs: OpenSSH 7.2 disabled them by default. No
-//     practical attack on HMAC with these hashes is known.
+// The one rule (sources checked 2026-12-04):
+//   Weak: an RFC says MUST NOT, SHOULD NOT or NOT RECOMMENDED, or a primary
+//   source calls the algorithm broken, unsafe or weak.
+//     RFC 9142: rsa1024-sha1 is "MUST NOT"; diffie-hellman-group1-sha1,
+//       diffie-hellman-group-exchange-sha1 and gss-*-sha1-* are "SHOULD NOT".
+//       Section 3: weak methods "are being moved to either deprecated ("SHOULD
+//       NOT") or disallowed ("MUST NOT")".
+//     ssh-rsa (RSA with SHA-1): OpenSSH 8.8 says SHA-1 "is cryptographically
+//       broken". RFC 8332 sections 1 and 5.2 call it deficient and say to
+//       start disabling it.
+//     ssh-dss: OpenSSH 10.0 removed "the weak DSA signature algorithm".
+//     arcfour, arcfour128, arcfour256: RFC 8758, "MUST NOT be used".
+//     3des-cbc, blowfish-cbc, cast128-cbc: OpenSSH 7.4, "64-bit block ciphers
+//       are not safe".
+//     The "none" cipher and MAC: RFC 4253 sections 6.3 and 6.4, "NOT RECOMMENDED".
+//   Legacy: only removed or disabled by default, with no such statement. Never
+//   more than Informational.
+//     diffie-hellman-group14-sha1: RFC 9142 section 4 still lists it as "MAY",
+//       although section 5 says SHA-1 key exchanges "are to be considered as
+//       deprecated". OpenSSH 8.2 removed it from the default proposal.
+//     hmac-md5*, hmac-sha1-96*: OpenSSH 7.2 disabled "MD5-based and truncated
+//       HMAC algorithms" by default.
+//     hmac-ripemd160*: OpenSSH 7.6 removed it.
 // Post-quantum hybrid key exchange names: OpenSSH 9.0, 9.9 and 10.0 release
 // notes (sntrup761x25519, mlkem768x25519) and draft-ietf-sshm-mlkem-hybrid-kex
 // section 2.3 (mlkem768nistp256-sha256, mlkem1024nistp384-sha384). RFC 9142
@@ -41,7 +45,7 @@ export type Mark = "post-quantum" | "quantum-vulnerable" | "legacy" | "signal" |
 export interface Rated {
   name: string;
   mark: Mark;
-  /** For legacy names: a source calls it weak or deprecated, so it is High when nothing else is offered. */
+  /** For legacy names: a source calls it weak (see the rule above), so it is High when nothing else is offered. */
   weak?: boolean;
 }
 
@@ -97,7 +101,8 @@ const SHA1_RSA_HOST_KEY = new Set(["ssh-rsa", "ssh-rsa-cert-v01@openssh.com"]);
 const DSA_HOST_KEY = new Set(["ssh-dss", "ssh-dss-cert-v01@openssh.com"]);
 
 const RC4_CIPHERS = new Set(["arcfour", "arcfour128", "arcfour256"]);
-const REMOVED_CIPHERS = new Set(["blowfish-cbc", "cast128-cbc"]);
+/** OpenSSH 7.4: "64-bit block ciphers are not safe". */
+const BLOCK64_CIPHERS = new Set(["3des-cbc", "blowfish-cbc", "cast128-cbc"]);
 /** OpenSSH 7.2: "MD5-based and truncated HMAC algorithms" disabled by default. */
 const MD5_TRUNCATED_MACS = new Set(["hmac-md5", "hmac-md5-96", "hmac-sha1-96"].flatMap((n) => [n, `${n}-etm@openssh.com`]));
 /** OpenSSH 7.6: "remove support for the hmac-ripemd160 MAC". */
@@ -120,14 +125,13 @@ export function rateHostKey(name: string): Rated {
 }
 
 export function rateCipher(name: string): Rated {
-  if (RC4_CIPHERS.has(name) || REMOVED_CIPHERS.has(name) || name === "none") return { name, mark: "legacy", weak: true };
-  if (name === "3des-cbc") return { name, mark: "legacy" };
+  if (RC4_CIPHERS.has(name) || BLOCK64_CIPHERS.has(name) || name === "none") return { name, mark: "legacy", weak: true };
   return { name, mark: "ok" };
 }
 
 export function rateMac(name: string): Rated {
-  if (name === "none" || RIPEMD_MACS.has(name)) return { name, mark: "legacy", weak: true };
-  if (MD5_TRUNCATED_MACS.has(name)) return { name, mark: "legacy" };
+  if (name === "none") return { name, mark: "legacy", weak: true };
+  if (MD5_TRUNCATED_MACS.has(name) || RIPEMD_MACS.has(name)) return { name, mark: "legacy" };
   return { name, mark: "ok" };
 }
 
@@ -179,11 +183,25 @@ export function buildSshServerReport(r: SshServerResult): SshServerReport {
     const offered = c.rated.filter((x) => x.mark !== "signal");
     const old = of(offered, "legacy");
     if (old.length === 0) return;
-    const onlyWeak = offered.every((x) => x.weak) && c.forced !== false;
     const issue = c.quantum ? "" : " This is not a quantum issue.";
-    if (onlyWeak) {
+    const onlyLegacy = offered.every((x) => x.mark === "legacy");
+    if (onlyLegacy && offered.every((x) => x.weak) && c.forced !== false) {
       add("high", `Only weak ${c.noun} offered`, `This server offers only ${names(old)}. ${c.why(old)}. Every client must use one of them.${issue}`);
       recommendations.push(`${c.fix} Then remove ${names(old)} (\`${c.option}\` in OpenSSH).`);
+    } else if (onlyLegacy && c.forced !== false) {
+      add(
+        "info",
+        `Only legacy ${c.noun} offered`,
+        `This server offers only legacy ${c.noun}: ${names(old)}. ${c.why(old)}. Current OpenSSH clients do not offer them by default, so they may fail to connect.${issue}`,
+      );
+      recommendations.push(`${c.fix} Then remove ${names(old)} (\`${c.option}\` in OpenSSH).`);
+    } else if (onlyLegacy) {
+      add(
+        "info",
+        `Only legacy ${c.noun} offered`,
+        `This server offers only legacy ${c.noun}: ${names(old)}. ${c.why(old)}. Current clients choose a cipher with built-in integrity (AES-GCM or ChaCha20-Poly1305), which does not use these MACs.${issue}`,
+      );
+      recommendations.push(`Clean up: ${c.fix.charAt(0).toLowerCase()}${c.fix.slice(1)} Then remove ${names(old)} (\`${c.option}\` in OpenSSH).`);
     } else {
       add(
         "info",
@@ -212,7 +230,7 @@ export function buildSshServerReport(r: SshServerResult): SshServerReport {
       'This server offers only classic key exchange methods. Someone who records SSH sessions with this server today could decrypt them later with a large quantum computer ("harvest now, decrypt later"). Nothing is broken today.',
     );
     recommendations.push(
-      "Upgrade the server to OpenSSH 10.0 or later, which offers `mlkem768x25519-sha256` by default. For other SSH servers, check whether they support ML-KEM key exchange.",
+      "Upgrade the server to OpenSSH 9.9 or later, which offers `mlkem768x25519-sha256` by default (OpenSSH 10.0 and later clients use it by default). For other SSH servers, check whether they support ML-KEM key exchange.",
     );
   }
   legacy({
@@ -222,8 +240,8 @@ export function buildSshServerReport(r: SshServerResult): SshServerReport {
     quantum: true,
     why: (old) =>
       sentence([
-        old.some((n) => rateKex(n).weak) && "RFC 9142 says methods that use SHA-1 or a 1024-bit group or key should not or must not be used",
-        old.includes("diffie-hellman-group14-sha1") && "RFC 9142 still allows `diffie-hellman-group14-sha1` but says to put it last, because it uses SHA-1",
+        old.some((n) => rateKex(n).weak) && "RFC 9142 says methods that use SHA-1 with a 1024-bit group or key, or SHA-1 group exchange, should not or must not be used",
+        old.includes("diffie-hellman-group14-sha1") && "RFC 9142 still allows `diffie-hellman-group14-sha1` but says to use it only as a last resort, because it uses SHA-1",
       ]),
     fix: "Enable a current key exchange method such as `mlkem768x25519-sha256` or `curve25519-sha256`.",
   });
@@ -250,8 +268,8 @@ export function buildSshServerReport(r: SshServerResult): SshServerReport {
     why: (old) =>
       sentence([
         old.some((n) => SHA1_RSA_HOST_KEY.has(n)) &&
-          "`ssh-rsa` is the name for RSA signatures with SHA-1, not for the RSA key type: RFC 8332 calls it deficient, and OpenSSH 8.8 turned it off by default because SHA-1 is broken. A client can use the same RSA key with `rsa-sha2-256` or `rsa-sha2-512`",
-        old.some((n) => DSA_HOST_KEY.has(n)) && "DSA (`ssh-dss`) is limited to 1024-bit keys and SHA-1: OpenSSH turned it off by default in version 7.0 and removed it in version 10.0",
+          "`ssh-rsa` is the name for RSA signatures with SHA-1, not for the RSA key type: OpenSSH 8.8 turned it off by default because SHA-1 is cryptographically broken, and RFC 8332 calls it deficient. A client can use the same RSA key with `rsa-sha2-256` or `rsa-sha2-512`",
+        old.some((n) => DSA_HOST_KEY.has(n)) && "DSA (`ssh-dss`) is limited to 1024-bit keys and SHA-1: OpenSSH 10.0 removed it as \"the weak DSA signature algorithm\"",
       ]),
     fix: "Offer `rsa-sha2-512` and `rsa-sha2-256` for the RSA key, or add an Ed25519 host key.",
   });
@@ -266,8 +284,7 @@ export function buildSshServerReport(r: SshServerResult): SshServerReport {
     why: (old) =>
       sentence([
         old.some((n) => RC4_CIPHERS.has(n)) && "RC4 (`arcfour`) must not be used in SSH (RFC 8758)",
-        old.some((n) => REMOVED_CIPHERS.has(n)) && "OpenSSH removed Blowfish and CAST in version 7.6",
-        old.includes("3des-cbc") && "OpenSSH stopped offering `3des-cbc` by default in version 7.4, because 64-bit block ciphers are not safe",
+        old.some((n) => BLOCK64_CIPHERS.has(n)) && "OpenSSH 7.4 says 64-bit block ciphers such as `3des-cbc`, `blowfish-cbc` and `cast128-cbc` are not safe",
         old.includes("none") && "`none` means no encryption",
       ]),
     fix: "Enable a current cipher such as `aes128-gcm@openssh.com` or `chacha20-poly1305@openssh.com`.",

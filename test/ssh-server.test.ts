@@ -5,7 +5,7 @@ import { describe, expect, it } from "vitest";
 import { NetError } from "../src/lib/net/host";
 import { GITHUB, GITLAB } from "../src/lib/platforms";
 import { parseKexinitPacket } from "../src/lib/ssh/kexinit";
-import { buildSshServerReport, rateCipher, rateHostKey, rateKex } from "../src/lib/ssh/rating";
+import { buildSshServerReport, rateHostKey, rateKex } from "../src/lib/ssh/rating";
 import { CLIENT_IDENTIFICATION, readServer, type SshServerResult } from "../src/lib/ssh/server";
 
 const capture = (host: string) => readFileSync(join(import.meta.dirname, "fixtures", "ssh-kexinit", `${host}.bin`));
@@ -72,7 +72,7 @@ describe("buildSshServerReport", () => {
     expect(report.overall).toBe("moderate");
     expect(report.pqKex).toEqual([]);
     expect(titles(base)[0]).toBe("moderate: No post-quantum key exchange");
-    expect(report.recommendations[0]).toMatch(/OpenSSH 10\.0/);
+    expect(report.recommendations[0]).toMatch(/OpenSSH 9\.9 or later/);
   });
 
   it("never rates a post-quantum server better than its classic host keys", () => {
@@ -97,7 +97,12 @@ describe("buildSshServerReport", () => {
     expect(severityOf(mixed, "Legacy key exchange methods offered for old clients")).toBe("info");
     expect(buildSshServerReport(mixed).overall).toBe("moderate");
     // group14-sha1 is allowed (MAY), so it is never High, even alone.
-    expect(buildSshServerReport({ ...base, kex: ["diffie-hellman-group14-sha1"] }).overall).toBe("moderate");
+    const group14 = { ...base, kex: ["diffie-hellman-group14-sha1"] };
+    expect(buildSshServerReport(group14).overall).toBe("moderate");
+    const only14 = buildSshServerReport(group14).findings.find((f) => f.title === "Only legacy key exchange methods offered")!;
+    expect(only14.severity).toBe("info");
+    expect(only14.detail).toMatch(/may fail to connect/);
+    expect(only14.detail).not.toMatch(/also offers|only old clients/);
   });
 
   it("does not rate protocol signals and flags unknown names", () => {
@@ -125,8 +130,8 @@ describe("buildSshServerReport", () => {
     expect(cipher.detail).toMatch(/7\.4/);
     expect(cipher.detail).toMatch(/not a quantum issue/);
     expect(severityOf({ ...base, ciphers: ["arcfour256", "blowfish-cbc"] }, "Only weak ciphers offered")).toBe("high");
-    // 3des-cbc is legacy but not weak by its sources, so it is never High.
-    expect(buildSshServerReport({ ...base, ciphers: ["3des-cbc"] }).overall).toBe("moderate");
+    // OpenSSH 7.4: "64-bit block ciphers are not safe", so 3des-cbc alone is High.
+    expect(severityOf({ ...base, ciphers: ["3des-cbc"] }, "Only weak ciphers offered")).toBe("high");
   });
 
   it("labels legacy MACs, and does not force a weak MAC when an AEAD cipher is offered", () => {
@@ -137,7 +142,13 @@ describe("buildSshServerReport", () => {
     expect(ripemd.detail).toMatch(/7\.6/);
     expect(ripemd.detail).not.toMatch(/MD5/);
     expect(ripemd.severity).toBe("info");
-    expect(severityOf({ ...base, macs: ["hmac-ripemd160"] }, "Only weak MAC algorithms offered")).toBe("high");
+    // hmac-ripemd160 was only removed, with no statement that it is weak: legacy, never High.
+    const onlyRipemd = buildSshServerReport({ ...base, macs: ["hmac-ripemd160"] });
+    expect(onlyRipemd.overall).toBe("moderate");
+    const f = onlyRipemd.findings.find((x) => x.title === "Only legacy MAC algorithms offered")!;
+    expect(f.severity).toBe("info");
+    expect(f.detail).toMatch(/offers only legacy MAC algorithms: `hmac-ripemd160`.*may fail to connect/);
+    expect(buildSshServerReport({ ...base, ciphers: ["chacha20-poly1305@openssh.com"], macs: ["hmac-md5"] }).findings.find((x) => x.title === "Only legacy MAC algorithms offered")?.detail).toMatch(/built-in integrity/);
   });
 
   it("never calls a server quantum-safe", () => {

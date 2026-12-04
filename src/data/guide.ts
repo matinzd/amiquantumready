@@ -99,7 +99,7 @@ export const FAQS = {
     },
     {
       q: "Which SSH servers support post-quantum key exchange?",
-      a: `OpenSSH 9.0 and later offer sntrup761x25519-sha512, a hybrid of NTRU Prime and X25519. OpenSSH 9.9 and later also offer mlkem768x25519-sha256, a hybrid of ML-KEM-768 (FIPS 203) and X25519, which OpenSSH 10.0 clients prefer. As of ${GITHUB.checked}, github.com and gitlab.com offer mlkem768x25519-sha256. The client picks the method, so an old client still uses a classic one.`,
+      a: `OpenSSH 9.0 and later offer sntrup761x25519-sha512, a hybrid of NTRU Prime and X25519. OpenSSH 9.9 and later also offer mlkem768x25519-sha256, a hybrid of ML-KEM-768 (FIPS 203) and X25519, which OpenSSH 10.0 and later clients use by default. As of ${GITHUB.checked}, github.com and gitlab.com offer mlkem768x25519-sha256. The client picks the method, so an old client still uses a classic one.`,
     },
     {
       q: "Why are the host keys rated quantum-vulnerable?",
@@ -107,7 +107,7 @@ export const FAQS = {
     },
     {
       q: "My server still offers ssh-rsa or other legacy algorithms. Is that a problem?",
-      a: "Usually not. The client picks from the list the server offers, and current OpenSSH clients do not offer ssh-rsa, ssh-dss, arcfour or SHA-1 key exchange by default, so only old clients could use them. The report rates them Informational and suggests removing them. It rates them High only when a list offers nothing else, because then every client must use a weak algorithm.",
+      a: "Usually not. The client picks from the list the server offers, and current OpenSSH clients do not offer ssh-rsa, ssh-dss, arcfour or SHA-1 key exchange by default, so only old clients could use them. The report rates them Informational and suggests removing them. It rates them High only when a list offers nothing but weak algorithms, because then every client must use one.",
     },
     {
       q: "Why does the report not show my host key size?",

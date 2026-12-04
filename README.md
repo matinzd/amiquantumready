@@ -31,27 +31,27 @@ SSH server ratings (`src/lib/ssh/rating.ts`, sources checked 2026-12-04). The cl
 | A post-quantum hybrid key exchange: `mlkem768x25519-sha256`, `mlkem768nistp256-sha256`, `mlkem1024nistp384-sha384`, `sntrup761x25519-sha512` (and `@openssh.com`) | No findings for key exchange |
 | Only classical key exchange (Curve25519, ECDH including any `ecdh-sha2-*`, Diffie-Hellman) | Moderate (harvest now, decrypt later) |
 | Classical host key algorithms: `rsa-sha2-*`, `ecdsa-sha2-*`, `ssh-ed25519`, `sk-*`, `ssh-rsa`, `ssh-dss` | Moderate (a forgery needs a quantum computer during the connection) |
-| Weak algorithms (table below) next to acceptable ones in the same list | Informational: "offered for old clients", with a clean-up recommendation |
+| Weak or legacy algorithms (tables below) next to acceptable ones in the same list | Informational: "offered for old clients", with a clean-up recommendation |
+| Only legacy algorithms in a list, not all of them weak | Informational: current OpenSSH clients may fail to connect |
 | Only weak algorithms in a list (key exchange, host key, cipher, or MAC when no AEAD cipher is offered) | High: every client must use one |
-| Legacy but not weak algorithms (table below) | Informational, even when nothing else is offered |
 
-Weak means an RFC says MUST NOT, SHOULD NOT or NOT RECOMMENDED, or OpenSSH removed the algorithm. Disabled by default only is legacy, not weak:
+One rule decides between weak and legacy. **Weak** means an RFC says MUST NOT, SHOULD NOT or NOT RECOMMENDED, or a primary source calls the algorithm broken, unsafe or weak. **Legacy** means it was only removed or disabled by default, with no such statement.
 
 | Weak algorithm | Source |
 | --- | --- |
-| `diffie-hellman-group1-sha1`, `diffie-hellman-group-exchange-sha1`, `gss-group1-sha1-*`, `gss-gex-sha1-*`, `gss-group14-sha1-*` | RFC 9142: SHOULD NOT ("deprecated", section 6) |
+| `diffie-hellman-group1-sha1`, `diffie-hellman-group-exchange-sha1`, `gss-group1-sha1-*`, `gss-gex-sha1-*`, `gss-group14-sha1-*` | RFC 9142: SHOULD NOT. Section 3: weak methods "are being moved to either deprecated ("SHOULD NOT") or disallowed ("MUST NOT")" |
 | `rsa1024-sha1` | RFC 9142: MUST NOT |
-| `ssh-rsa` (the SHA-1 signature algorithm name, not the RSA key type) | RFC 8332 section 1 ("deficient") and 5.2 ("SHOULD start to disable"); OpenSSH 8.8 disabled it by default |
-| `ssh-dss` | RFC 8332 section 1; OpenSSH 7.0 disabled it by default, 10.0 removed it |
+| `ssh-rsa` (the SHA-1 signature algorithm name, not the RSA key type) | OpenSSH 8.8: SHA-1 "is cryptographically broken"; RFC 8332 sections 1 ("deficient") and 5.2 ("SHOULD start to disable") |
+| `ssh-dss` | OpenSSH 10.0 removed "the weak DSA signature algorithm" |
 | `arcfour`, `arcfour128`, `arcfour256` | RFC 8758: MUST NOT |
-| `blowfish-cbc`, `cast128-cbc`, `hmac-ripemd160*` | OpenSSH 7.6 removed them |
+| `3des-cbc`, `blowfish-cbc`, `cast128-cbc` | OpenSSH 7.4: "64-bit block ciphers are not safe" |
 | `none` cipher or MAC | RFC 4253 sections 6.3 and 6.4: NOT RECOMMENDED |
 
-| Legacy but not weak | Source |
+| Legacy algorithm (never above Informational) | Source |
 | --- | --- |
-| `diffie-hellman-group14-sha1` | RFC 9142: MAY, "put at the end of the list"; OpenSSH 8.2 removed it from the default proposal |
-| `3des-cbc` | OpenSSH 7.4 removed it from the client's default list ("64-bit block ciphers are not safe"); RFC 4253 still lists it as REQUIRED |
-| `hmac-md5*`, `hmac-sha1-96*` | OpenSSH 7.2 disabled "MD5-based and truncated" MACs by default; no practical attack on these HMACs is known |
+| `diffie-hellman-group14-sha1` | RFC 9142 section 4 still lists it as MAY, although section 5 says SHA-1 key exchanges "are to be considered as deprecated"; OpenSSH 8.2 removed it from the default proposal |
+| `hmac-md5*`, `hmac-sha1-96*` | OpenSSH 7.2 disabled "MD5-based and truncated HMAC algorithms" by default |
+| `hmac-ripemd160*` | OpenSSH 7.6 removed it |
 
 The check reads only the server's KEXINIT message, so it sees which host key algorithms are offered, not the host key itself or its size.
 
