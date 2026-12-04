@@ -17,33 +17,41 @@ Live site: https://amiquantumready.org
 
 | Rating | Meaning | Examples |
 | --- | --- | --- |
-| High | Weak or deprecated today | DSA and Elgamal, RSA below 2048 bits (no longer approved by NIST for new signatures), DNSSEC algorithms that IANA says must not be used for signing, legacy algorithms an SSH server offers (see below) |
+| High | Weak or deprecated today | DSA and Elgamal, RSA below 2048 bits (no longer approved by NIST for new signatures), DNSSEC algorithms that IANA says must not be used for signing, an SSH server list (key exchange, host key, cipher or MAC) that offers only weak algorithms (see below) |
 | Moderate | Not broken today; a large future quantum computer could break it | RSA 2048+, ECDSA, EdDSA (including security keys), ECDH, classical TLS key exchange, an SSH server with only classical key exchange, classical SSH host key algorithms |
-| Informational | Context, no action needed now | Unknown key types or algorithm names, expired or revoked keys, the older Kyber draft in TLS, SHA-1 or legacy MAC algorithms that SSH standards still allow |
+| Informational | Context, no action needed now | Unknown key types or algorithm names, expired or revoked keys, the older Kyber draft in TLS, legacy SSH algorithms offered next to current ones |
 | No findings | Nothing to rate, or post-quantum | Account has no public keys, PGP keys that are all post-quantum, ML-KEM key exchange in the browser, post-quantum hybrid key exchange on an SSH server |
 
 An account, domain or email address is rated by its weakest key. An SSH server is rated by its worst finding.
 
-SSH server ratings (`src/lib/ssh/rating.ts`, sources checked 2026-12-04). The server's offer is rated, not the method a client picks:
+SSH server ratings (`src/lib/ssh/rating.ts`, sources checked 2026-12-04). The client picks one algorithm from each list the server offers, and current clients never pick a legacy one when a better one is offered. So the report rates what a current client gets:
 
-| Algorithms offered | Rating | Source |
-| --- | --- | --- |
-| `mlkem768x25519-sha256`, `mlkem768nistp256-sha256`, `mlkem1024nistp384-sha384`, `sntrup761x25519-sha512` (and `@openssh.com`) | No findings (post-quantum hybrid) | OpenSSH 9.0, 9.9 and 10.0 release notes; draft-ietf-sshm-mlkem-hybrid-kex section 2.3 |
-| Only classical key exchange (Curve25519, ECDH including any `ecdh-sha2-*`, Diffie-Hellman) | Moderate (harvest now, decrypt later) | |
-| `diffie-hellman-group1-sha1`, `diffie-hellman-group-exchange-sha1`, `gss-group1-sha1-*`, `gss-gex-sha1-*`, `gss-group14-sha1-*` | High | RFC 9142: SHOULD NOT ("deprecated", section 6) |
-| `rsa1024-sha1` | High | RFC 9142: MUST NOT |
-| `diffie-hellman-group14-sha1` | Informational | RFC 9142: MAY, "put at the end of the list" |
-| `rsa-sha2-*`, `ecdsa-sha2-*`, `ssh-ed25519`, `sk-*` host keys | Moderate (forgery needs a quantum computer during the connection) | |
-| `ssh-rsa` (the SHA-1 signature algorithm name, not the RSA key type) | High | RFC 8332 section 1 ("deficient") and 5.2 ("SHOULD start to disable"); OpenSSH 8.8 disabled it by default |
-| `ssh-dss` | High | RFC 8332 section 1; OpenSSH 7.0 disabled it by default, 10.0 removed it |
-| `arcfour`, `arcfour128`, `arcfour256` | High (legacy) | RFC 8758: MUST NOT |
-| `blowfish-cbc`, `cast128-cbc` | High (legacy) | OpenSSH 7.6 removed them |
-| `3des-cbc` | Informational (legacy) | OpenSSH 7.4 removed it from the client's default list ("64-bit block ciphers are not safe"); RFC 4253 still lists it as REQUIRED |
-| `none` cipher or MAC | High (legacy) | RFC 4253 sections 6.3 and 6.4: NOT RECOMMENDED |
-| `hmac-md5*`, `hmac-sha1-96*` | Informational (legacy) | OpenSSH 7.2 disabled "MD5-based and truncated" MACs by default; no practical attack on these HMACs is known |
-| `hmac-ripemd160*` | Informational (legacy) | OpenSSH 7.6 removed it; no practical attack on this HMAC is known |
+| Server offers | Rating |
+| --- | --- |
+| A post-quantum hybrid key exchange: `mlkem768x25519-sha256`, `mlkem768nistp256-sha256`, `mlkem1024nistp384-sha384`, `sntrup761x25519-sha512` (and `@openssh.com`) | No findings for key exchange |
+| Only classical key exchange (Curve25519, ECDH including any `ecdh-sha2-*`, Diffie-Hellman) | Moderate (harvest now, decrypt later) |
+| Classical host key algorithms: `rsa-sha2-*`, `ecdsa-sha2-*`, `ssh-ed25519`, `sk-*`, `ssh-rsa`, `ssh-dss` | Moderate (a forgery needs a quantum computer during the connection) |
+| Weak algorithms (table below) next to acceptable ones in the same list | Informational: "offered for old clients", with a clean-up recommendation |
+| Only weak algorithms in a list (key exchange, host key, cipher, or MAC when no AEAD cipher is offered) | High: every client must use one |
+| Legacy but not weak algorithms (table below) | Informational, even when nothing else is offered |
 
-High needs a MUST NOT, SHOULD NOT or NOT RECOMMENDED in an RFC, or removal from OpenSSH. An algorithm that OpenSSH only disabled by default is Informational.
+Weak means an RFC says MUST NOT, SHOULD NOT or NOT RECOMMENDED, or OpenSSH removed the algorithm. Disabled by default only is legacy, not weak:
+
+| Weak algorithm | Source |
+| --- | --- |
+| `diffie-hellman-group1-sha1`, `diffie-hellman-group-exchange-sha1`, `gss-group1-sha1-*`, `gss-gex-sha1-*`, `gss-group14-sha1-*` | RFC 9142: SHOULD NOT ("deprecated", section 6) |
+| `rsa1024-sha1` | RFC 9142: MUST NOT |
+| `ssh-rsa` (the SHA-1 signature algorithm name, not the RSA key type) | RFC 8332 section 1 ("deficient") and 5.2 ("SHOULD start to disable"); OpenSSH 8.8 disabled it by default |
+| `ssh-dss` | RFC 8332 section 1; OpenSSH 7.0 disabled it by default, 10.0 removed it |
+| `arcfour`, `arcfour128`, `arcfour256` | RFC 8758: MUST NOT |
+| `blowfish-cbc`, `cast128-cbc`, `hmac-ripemd160*` | OpenSSH 7.6 removed them |
+| `none` cipher or MAC | RFC 4253 sections 6.3 and 6.4: NOT RECOMMENDED |
+
+| Legacy but not weak | Source |
+| --- | --- |
+| `diffie-hellman-group14-sha1` | RFC 9142: MAY, "put at the end of the list"; OpenSSH 8.2 removed it from the default proposal |
+| `3des-cbc` | OpenSSH 7.4 removed it from the client's default list ("64-bit block ciphers are not safe"); RFC 4253 still lists it as REQUIRED |
+| `hmac-md5*`, `hmac-sha1-96*` | OpenSSH 7.2 disabled "MD5-based and truncated" MACs by default; no practical attack on these HMACs is known |
 
 The check reads only the server's KEXINIT message, so it sees which host key algorithms are offered, not the host key itself or its size.
 

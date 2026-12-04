@@ -38,28 +38,35 @@ describe("buildSshServerReport with real captures", () => {
     expect(report.findings.some((f) => f.title === "No post-quantum key exchange")).toBe(false);
   });
 
-  it("rates github.com High only for ssh-rsa", () => {
+  it("rates github.com Moderate, with ssh-rsa as legacy for old clients", () => {
     expect(titles(result("github.com"))).toEqual([
       "none: Post-quantum key exchange available",
       "moderate: Host key algorithms a future quantum computer could forge",
-      "high: SHA-1 RSA signatures offered",
+      "info: Legacy host key algorithms offered for old clients",
     ]);
-    expect(buildSshServerReport(result("github.com")).overall).toBe("high");
+    expect(buildSshServerReport(result("github.com")).overall).toBe("moderate");
   });
 
-  it("rates gitlab.com for ssh-dss, ssh-rsa, group14-sha1 and hmac-sha1-96", () => {
+  it("rates gitlab.com Moderate, with ssh-dss, ssh-rsa, group14-sha1 and hmac-sha1-96 as legacy", () => {
+    const report = buildSshServerReport(result("gitlab.com"));
     expect(titles(result("gitlab.com"))).toEqual([
       "none: Post-quantum key exchange available",
-      "info: SHA-1 key exchange offered for old clients",
+      "info: Legacy key exchange methods offered for old clients",
       "moderate: Host key algorithms a future quantum computer could forge",
-      "high: SHA-1 RSA signatures offered",
-      "high: DSA host key offered",
-      "info: Legacy MAC algorithms offered",
+      "info: Legacy host key algorithms offered for old clients",
+      "info: Legacy MAC algorithms offered for old clients",
     ]);
+    expect(report.overall).toBe("moderate");
+    const hostKey = report.findings.find((f) => f.title.startsWith("Legacy host key"))!;
+    expect(hostKey.detail).toMatch(/`ssh-dss` and `ssh-rsa`/);
+    expect(hostKey.detail).toMatch(/RFC 8332/);
+    expect(hostKey.detail).toMatch(/not for the RSA key type/);
   });
 });
 
 describe("buildSshServerReport", () => {
+  const severityOf = (r: SshServerResult, title: string) => buildSshServerReport(r).findings.find((f) => f.title === title)?.severity;
+
   it("rates a classic-only server Moderate", () => {
     const report = buildSshServerReport(base);
     expect(report.overall).toBe("moderate");
@@ -73,46 +80,64 @@ describe("buildSshServerReport", () => {
     expect(report.overall).toBe("moderate");
   });
 
-  it("rates deprecated key exchange High per RFC 9142", () => {
+  it("marks names per RFC 9142", () => {
     for (const k of ["diffie-hellman-group1-sha1", "diffie-hellman-group-exchange-sha1", "rsa1024-sha1", "gss-group1-sha1-toWM5Slw5Ew8Mqkay+al2g=="]) {
-      expect(rateKex(k).severity, k).toBe("high");
+      expect(rateKex(k), k).toEqual({ name: k, mark: "legacy", weak: true });
     }
-    expect(rateKex("diffie-hellman-group14-sha1").severity).toBe("info");
-    expect(rateKex("gss-curve25519-sha256-toWM5Slw5Ew8Mqkay+al2g==").severity).toBe("moderate");
-    expect(buildSshServerReport({ ...base, kex: ["diffie-hellman-group1-sha1"] }).overall).toBe("high");
+    expect(rateKex("diffie-hellman-group14-sha1")).toEqual({ name: "diffie-hellman-group14-sha1", mark: "legacy" });
+    expect(rateKex("gss-curve25519-sha256-toWM5Slw5Ew8Mqkay+al2g==").mark).toBe("quantum-vulnerable");
+    expect(rateKex("ecdh-sha2-1.3.132.0.10").mark).toBe("quantum-vulnerable");
+  });
+
+  it("rates weak key exchange High only when nothing else is offered", () => {
+    const only = { ...base, kex: ["diffie-hellman-group1-sha1", "diffie-hellman-group-exchange-sha1", "ext-info-s"] };
+    expect(severityOf(only, "Only weak key exchange methods offered")).toBe("high");
+    expect(buildSshServerReport(only).overall).toBe("high");
+    const mixed = { ...base, kex: ["curve25519-sha256", "diffie-hellman-group1-sha1"] };
+    expect(severityOf(mixed, "Legacy key exchange methods offered for old clients")).toBe("info");
+    expect(buildSshServerReport(mixed).overall).toBe("moderate");
+    // group14-sha1 is allowed (MAY), so it is never High, even alone.
+    expect(buildSshServerReport({ ...base, kex: ["diffie-hellman-group14-sha1"] }).overall).toBe("moderate");
   });
 
   it("does not rate protocol signals and flags unknown names", () => {
     expect(rateKex("kex-strict-s-v00@openssh.com").mark).toBe("signal");
-    expect(rateKex("ext-info-s").severity).toBeNull();
-    expect(rateKex("new-kex@example.com")).toMatchObject({ mark: "unknown", severity: "info" });
-    expect(rateHostKey("x509v3-sign-rsa")).toMatchObject({ mark: "unknown", severity: "info" });
+    expect(rateKex("new-kex@example.com").mark).toBe("unknown");
+    expect(rateHostKey("x509v3-sign-rsa").mark).toBe("unknown");
+    expect(severityOf({ ...base, kex: ["new-kex@example.com"] }, "Unrecognized key exchange methods")).toBe("info");
   });
 
   it("rates host keys", () => {
-    expect(rateHostKey("ssh-rsa-cert-v01@openssh.com").severity).toBe("high");
-    expect(rateHostKey("ssh-dss").severity).toBe("high");
-    expect(rateHostKey("rsa-sha2-512-cert-v01@openssh.com").severity).toBe("moderate");
-    expect(rateHostKey("sk-ssh-ed25519-cert-v01@openssh.com").severity).toBe("moderate");
+    expect(rateHostKey("ssh-rsa-cert-v01@openssh.com").weak).toBe(true);
+    expect(rateHostKey("ssh-dss").weak).toBe(true);
+    expect(rateHostKey("rsa-sha2-512-cert-v01@openssh.com").mark).toBe("quantum-vulnerable");
+    expect(rateHostKey("sk-ssh-ed25519-cert-v01@openssh.com").mark).toBe("quantum-vulnerable");
     expect(rateHostKey("ssh-mldsa44-ed25519").mark).toBe("post-quantum");
+    expect(severityOf({ ...base, hostKey: ["ssh-rsa", "ssh-dss"] }, "Only weak host key algorithms offered")).toBe("high");
+    expect(severityOf({ ...base, hostKey: ["rsa-sha2-256", "ssh-rsa"] }, "Legacy host key algorithms offered for old clients")).toBe("info");
   });
 
-  it("labels legacy ciphers and MACs, not as quantum issues", () => {
-    const report = buildSshServerReport({ ...base, ciphers: ["aes128-ctr", "arcfour256", "3des-cbc"], macs: ["hmac-sha2-256", "hmac-md5-96"] });
-    const cipher = report.findings.find((f) => f.title === "Legacy ciphers offered")!;
-    expect(cipher.severity).toBe("high");
+  it("labels legacy ciphers, not as quantum issues", () => {
+    const mixed = buildSshServerReport({ ...base, ciphers: ["aes128-ctr", "arcfour256", "3des-cbc"] });
+    const cipher = mixed.findings.find((f) => f.title === "Legacy ciphers offered for old clients")!;
+    expect(cipher.severity).toBe("info");
     expect(cipher.detail).toMatch(/RFC 8758/);
+    expect(cipher.detail).toMatch(/7\.4/);
     expect(cipher.detail).toMatch(/not a quantum issue/);
-    expect(report.findings.find((f) => f.title === "Legacy MAC algorithms offered")?.severity).toBe("info");
-    expect(buildSshServerReport({ ...base, macs: ["none"] }).overall).toBe("high");
-    const des = buildSshServerReport({ ...base, ciphers: ["aes128-ctr", "3des-cbc"] }).findings.find((f) => f.title === "Legacy ciphers offered")!;
-    expect(des.severity).toBe("info");
-    expect(des.detail).toMatch(/7\.4/);
-    expect(rateCipher("blowfish-cbc").severity).toBe("high");
-    const ripemd = buildSshServerReport({ ...base, macs: ["hmac-ripemd160"] }).findings.find((f) => f.title === "Legacy MAC algorithms offered")!;
+    expect(severityOf({ ...base, ciphers: ["arcfour256", "blowfish-cbc"] }, "Only weak ciphers offered")).toBe("high");
+    // 3des-cbc is legacy but not weak by its sources, so it is never High.
+    expect(buildSshServerReport({ ...base, ciphers: ["3des-cbc"] }).overall).toBe("moderate");
+  });
+
+  it("labels legacy MACs, and does not force a weak MAC when an AEAD cipher is offered", () => {
+    expect(severityOf({ ...base, macs: ["hmac-sha2-256", "hmac-md5-96"] }, "Legacy MAC algorithms offered for old clients")).toBe("info");
+    expect(severityOf({ ...base, macs: ["none"] }, "Only weak MAC algorithms offered")).toBe("high");
+    expect(buildSshServerReport({ ...base, ciphers: ["aes128-gcm@openssh.com"], macs: ["none"] }).overall).toBe("moderate");
+    const ripemd = buildSshServerReport({ ...base, macs: ["hmac-sha2-256", "hmac-ripemd160"] }).findings.find((f) => f.title.startsWith("Legacy MAC"))!;
     expect(ripemd.detail).toMatch(/7\.6/);
     expect(ripemd.detail).not.toMatch(/MD5/);
-    expect(rateKex("ecdh-sha2-1.3.132.0.10").severity).toBe("moderate");
+    expect(ripemd.severity).toBe("info");
+    expect(severityOf({ ...base, macs: ["hmac-ripemd160"] }, "Only weak MAC algorithms offered")).toBe("high");
   });
 
   it("never calls a server quantum-safe", () => {

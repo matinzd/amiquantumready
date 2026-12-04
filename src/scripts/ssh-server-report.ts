@@ -22,7 +22,7 @@ class CheckError extends Error {}
 const MARK: Record<Mark, { label: string; style: string } | null> = {
   "post-quantum": { label: "Post-quantum hybrid", style: "bg-emerald-100 text-emerald-800" },
   "quantum-vulnerable": { label: "Quantum-vulnerable", style: "bg-amber-100 text-amber-900" },
-  legacy: { label: "Legacy", style: "bg-red-100 text-red-800" },
+  legacy: { label: "Legacy", style: "bg-orange-100 text-orange-800" },
   signal: { label: "Protocol extension", style: "bg-slate-100 text-slate-600" },
   unknown: { label: "Not recognized", style: "bg-slate-100 text-slate-600" },
   ok: null,
@@ -32,7 +32,7 @@ function headline(report: SshServerReport): string {
   const pq = report.pqKex.length > 0;
   switch (report.overall) {
     case "high":
-      return "Weak or deprecated algorithms offered";
+      return "Only weak algorithms offered for some parts";
     case "moderate":
       return pq ? "Post-quantum key exchange, quantum-vulnerable host keys" : "No post-quantum key exchange";
     case "info":
@@ -55,13 +55,11 @@ function algorithmList(title: string, rated: Rated[], note?: string): HTMLElemen
           "mt-3 space-y-2",
           ...rated.map((r) => {
             const mark = MARK[r.mark];
-            // A Legacy mark that is only Informational gets the calmer color.
-            const style = r.mark === "legacy" && r.severity === "info" ? "bg-sky-100 text-sky-800" : mark?.style;
             return el(
               "li",
               "flex flex-wrap items-center gap-2 text-sm",
               el("code", "rounded bg-slate-100 px-1.5 py-0.5 font-mono text-[0.9em] break-all text-slate-800", r.name),
-              mark && el("span", `rounded-full px-2 py-0.5 text-xs font-semibold ${style}`, mark.label),
+              mark && el("span", `rounded-full px-2 py-0.5 text-xs font-semibold ${mark.style}`, mark.label),
             );
           }),
         ),
