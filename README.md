@@ -18,7 +18,7 @@ Live site: https://amiquantumready.org
 | Rating | Meaning | Examples |
 | --- | --- | --- |
 | High | Weak or deprecated today | DSA and Elgamal, RSA below 2048 bits (no longer approved by NIST for new signatures), DNSSEC algorithms that IANA says must not be used for signing, certificates signed with SHA-1 (NIST SP 800-131A) or MD5 (RFC 6151), an SSH server list (key exchange, host key, cipher or MAC) that offers only weak algorithms (see below) |
-| Moderate | Not broken today; a large future quantum computer could break it | RSA 2048+, ECDSA, EdDSA (including security keys), ECDH, classical TLS key exchange (browser and websites), RSA, ECDSA and EdDSA website certificates, an SSH server with only classical key exchange, classical SSH host key algorithms |
+| Moderate | Not broken today; a large future quantum computer could break it | RSA 2048+, ECDSA, EdDSA (including security keys), ECDH, classical TLS key exchange (browser and websites), RSA, ECDSA and EdDSA website certificates (for a root, only its key is rated, not its self-signature), an SSH server with only classical key exchange, classical SSH host key algorithms |
 | Informational | Context, no action needed now | Unknown key types or algorithm names, expired or revoked keys, the older Kyber draft in TLS, a website on TLS 1.2, a website certificate that does not validate, legacy SSH algorithms offered next to current ones |
 | No findings | Nothing to rate, or post-quantum | Account has no public keys, PGP keys that are all post-quantum, ML-KEM key exchange in the browser or on a website, post-quantum hybrid key exchange on an SSH server |
 
@@ -118,7 +118,7 @@ src/
     net/connect.ts      Server only: TLS and TCP connections to a vetted address, deadline, byte cap
     net/handler.ts      Server only: request handling shared by the endpoints
     tls/assess.ts       TLS facts shape and website ratings (also safe in the browser)
-    tls/cert.ts         Server only: certificate chain to plain JSON
+    tls/cert.ts         Server only: rebuilds the certificate path to the root (sent certificates and trust store) as plain JSON
     tls/check.ts        Server only: website TLS check (one connection)
     ssh/kexinit.ts      SSH identification line and KEXINIT packet parser
     ssh/server.ts       Server only: SSH server check (reads KEXINIT on port 22, then closes)

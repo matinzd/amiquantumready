@@ -77,11 +77,15 @@ export const FAQS = {
   websites: [
     {
       q: "How do I check if a website uses post-quantum encryption?",
-      a: "Enter the website's hostname in the search box. Our server opens one TLS connection to it on port 443, offering the post-quantum X25519MLKEM768 key exchange and classic methods. The report shows which key exchange the server chose, the TLS version, and the keys and signatures of the certificates it sent, with a rating for each. The check is free and needs no sign-in.",
+      a: "Enter the website's hostname in the search box. Our server opens one TLS connection to it on port 443, offering the post-quantum X25519MLKEM768 key exchange and classic methods. The report shows which key exchange the server chose, the TLS version, and the certificate chain from the root down to the server certificate, with the key and signature of each certificate and a rating for each. The check is free and needs no sign-in.",
     },
     {
       q: "Why are the certificates rated Moderate when the key exchange is post-quantum?",
       a: "They protect against different attacks. The key exchange keeps traffic private, and traffic recorded today could be decrypted later if it is classic. The certificate proves the site's identity. A large quantum computer could forge it, but only while that computer exists and runs the attack, so recorded traffic is not at risk from this part. Public certificate authorities do not issue post-quantum certificates yet, so nearly every website gets a Moderate rating for its certificates.",
+    },
+    {
+      q: "Why is the root certificate's signature not rated?",
+      a: "Browsers trust a root certificate because it is in their trust store, not because of its signature. RFC 5280 does not include a self-signed root in the path that is checked. So the report rates only the root's public key: a large future quantum computer could work out an RSA, ECDSA or EdDSA root key and sign false certificates with it. A root with an RSA key below 2048 bits gets a High rating. The report also shows whether the server sent the root or our server took it from its trust store (the Mozilla list in Node.js).",
     },
     {
       q: "What if a website does not use post-quantum key exchange?",

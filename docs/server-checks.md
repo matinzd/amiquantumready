@@ -8,6 +8,8 @@ The website (TLS) and SSH server checks run on a Vercel Function, because browse
 - Responses: `200 {"result": ...}` or `{"error":{"kind","message"}}` with `Cache-Control: no-store`. Kinds: invalid 400, blocked 403, not-found 404, refused 502, network 502, timeout 504, internal 500.
 - Every page stays static. Only the two endpoints use `export const prerender = false` with the `@astrojs/vercel` adapter.
 - Node.js is pinned to 24 (`engines` in `package.json`). Node 22 does not report the negotiated TLS group, so the website check needs Node 24 or later.
+- Certificate chain (website check): the function reads the certificates the server sent (`getPeerX509Certificate()` and its `issuerCertificate` links, which add nothing from the trust store) and rebuilds the path to a root the way OpenSSL does by default: for each certificate, an issuer from the trust store wins over one the server sent. The trust store is the one Node.js uses by default (`tls.getCACertificates("default")`, the Mozilla list). Each certificate is marked "sent" or "trust-store". Certificates the server sent that are not on the path (often a cross-signed copy of the root) are listed as unused and not rated. When no root is found, the report shows "Root not found", or "Root not shown" if the chain still validated. No second connection is made. For the test fixtures, the paths match `openssl verify -show_chain` with the same store.
+- Root rating: only the root's public key is rated. Its self-signature is not, because RFC 5280 section 6.1 does not include a self-signed trust anchor in the certification path.
 
 ## Protections
 
