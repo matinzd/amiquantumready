@@ -195,7 +195,7 @@ function render(host: string, f: TlsFacts, r: TlsReport): HTMLElement {
       `rounded-xl border p-4 sm:col-span-3 ${affected ? "border-orange-300 bg-orange-50" : "border-slate-200 bg-white"}`,
       el("p", "text-sm text-slate-500", "Chrome"),
       el("p", "mt-1 font-bold break-words", chrome.label),
-      chrome.status === "unknown" && el("p", "mt-1 text-xs text-slate-500", chrome.detail),
+      chrome.status !== "affected" && el("p", "mt-1 text-xs text-slate-500", chrome.detail),
     ),
   );
 
@@ -210,7 +210,7 @@ function render(host: string, f: TlsFacts, r: TlsReport): HTMLElement {
           "div",
           "flex flex-wrap items-center gap-2",
           el("span", `rounded-full px-2.5 py-0.5 text-xs font-semibold ${WARN}`, chrome.enforced ? "Chrome no longer trusts this chain" : "Action needed by March 15, 2027"),
-          el("h3", "font-semibold", "CA keys that Chrome will stop trusting"),
+          el("h3", "font-semibold", chrome.enforced ? "CA keys that Chrome no longer trusts" : "CA keys that Chrome will stop trusting"),
         ),
         el("p", "mt-2 text-sm leading-relaxed text-slate-700", chrome.detail),
         el("p", "mt-2 text-sm leading-relaxed font-medium text-slate-900", chrome.recommendation),

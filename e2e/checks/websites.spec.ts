@@ -122,12 +122,14 @@ test("says Chrome no longer trusts the chain after March 15, 2027", async ({ pag
   await page.goto("/check/websites/#q=cloudflare.com");
   await expect(stat(page, "Chrome")).toHaveText("Affected: Chrome no longer trusts this chain");
   await expect(chain(page).nth(1)).toContainText("P-256 CA key: Chrome distrust since March 15, 2027");
+  await expect(report(page).getByRole("heading", { name: "CA keys that Chrome no longer trusts" })).toBeVisible();
 });
 
 test("shows an RSA chain as not affected by the Chrome P-256 change (amazon.com)", async ({ page }) => {
   await mockEndpoint(page, "/api/tls/", { body: { result: TLS_AMAZON } });
   await page.goto("/check/websites/#q=amazon.com");
   await expect(stat(page, "Chrome")).toHaveText("Not affected by the P-256 change");
+  await expect(report(page)).toContainText("No CA certificate in the chain our check saw has an ECDSA P-256 key.");
   await expect(report(page).getByRole("heading", { name: "Chrome and P-256 CA keys" })).toHaveCount(0);
   await expect(report(page)).not.toContainText("P-256 CA key");
 });

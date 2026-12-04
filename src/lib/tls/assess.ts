@@ -245,7 +245,8 @@ export function chromeP256(f: TlsFacts, now: Date): ChromeP256 {
       ...base,
       status: "not-affected",
       label: "Not affected by the P-256 change",
-      detail: "No CA certificate in the chain our check saw has an ECDSA P-256 key.",
+      detail:
+        "No CA certificate in the chain our check saw has an ECDSA P-256 key. Chrome uses its own root store and builds its own path, so it can choose a different chain.",
     };
   }
   const names = p256Cas.map((c) => c.subject).join(", ");
@@ -255,8 +256,10 @@ export function chromeP256(f: TlsFacts, now: Date): ChromeP256 {
     status: "affected",
     label: enforced ? "Affected: Chrome no longer trusts this chain" : "Affected: Chrome plans to stop trusting this chain on March 15, 2027",
     detail: `In the chain our check saw, ${names} ${p256Cas.length === 1 ? "is a CA certificate" : "are CA certificates"} with an ECDSA P-256 key. ${
-      enforced ? "Since" : "From"
-    } March 15, 2027, Chrome plans to block certificates whose chain to a Chrome root relies on such a CA certificate, and affected sites show a certificate error. The Chrome Root Program links this to the move to post-quantum cryptography. It is not a quantum break, and it does not change the quantum rating. Chrome builds its own path and can choose a different chain, so this result is based on the chain our check saw.`,
+      enforced
+        ? "Since March 15, 2027, Chrome blocks certificates whose chain to a Chrome root relies on such a CA certificate, and affected sites show a certificate error."
+        : "From March 15, 2027, Chrome plans to block certificates whose chain to a Chrome root relies on such a CA certificate, and affected sites will show a certificate error."
+    } The Chrome Root Program links this to the move to post-quantum cryptography. It is not a quantum break, and it does not change the quantum rating. Chrome builds its own path and can choose a different chain, so this result is based on the chain our check saw.`,
     recommendation:
       "Ask your certificate authority or hosting provider for a certificate from a chain without P-256 CA keys (the Chrome Root Program recommends P-384, or RSA of at least 3072 bits)" +
       (enforced ? "." : ", and install it before March 15, 2027."),

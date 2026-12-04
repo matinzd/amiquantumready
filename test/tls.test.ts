@@ -346,6 +346,11 @@ describe("chromeP256", () => {
     expect(b.recommendation).toContain("before March 15, 2027");
     expect(a.recommendation).not.toContain("before");
     expect(b.detail).toContain("based on the chain our check saw");
+    expect(b.detail).toContain("From March 15, 2027, Chrome plans to block");
+    expect(b.detail).toContain("will show a certificate error");
+    expect(a.detail).toContain("Since March 15, 2027, Chrome blocks");
+    expect(a.detail).not.toContain("plans");
+    expect(chromeP256(facts("amazon.com"), before).detail).toContain("can choose a different chain");
   });
 
   it("does not change the quantum rating", () => {
