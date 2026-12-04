@@ -68,7 +68,11 @@ npm test        # unit tests (parsers, ratings, API clients with mocked fetch)
 npm run check   # type check
 npm run build   # static site in dist/client/, Vercel output in .vercel/output/
 npm run preview # serves dist/client/ (pages only; `astro preview` does not support the Vercel adapter)
+npm run test:e2e      # Playwright, against a production build, with all network mocked
+npm run test:e2e:live # Playwright, real checks through `astro dev` (needs network)
 ```
+
+The first Playwright run needs `npx playwright install chromium`. To run the live suite against a deployment, set `BASE_URL`. For a preview behind Vercel Authentication, also set `VERCEL_OIDC_TOKEN`, for example with `BASE_URL=https://<preview> npx vercel env run -- npm run test:e2e:live`.
 
 To try an endpoint, run `npm run dev` and send the hostname in a JSON body. The URL needs the trailing slash:
 
@@ -130,6 +134,8 @@ src/
   layouts/Layout.astro         Shared layout, SEO tags, header menu, Vercel Web Analytics and its URL filter
 test/                   Vitest tests. Fixtures come from real tools (ssh-keygen,
                         GnuPG 2.5), real DNS answers, real TLS chains and real SSH KEXINIT packets.
+e2e/                    Playwright tests. e2e/fixtures.ts builds the endpoint responses from
+                        test/fixtures/ with the site's own parsers. e2e/live/ makes real checks.
 scripts/indexnow.mjs    Sends the sitemap URLs to IndexNow
 scripts/preview.mjs     Serves the static build locally
 design/                 Source for public/og-image.png (the link preview image)

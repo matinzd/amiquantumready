@@ -30,3 +30,9 @@ pnpm-debug.log*
 .vercel/
 .vercel
 .env*
+
+# Playwright output
+test-results/
+playwright-report/
+blob-report/
+playwright/.cache/
