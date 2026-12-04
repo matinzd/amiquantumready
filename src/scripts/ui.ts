@@ -69,10 +69,10 @@ export function readQuery(): string {
 export function onQuery(check: (q: string, stale: () => boolean) => Promise<void>) {
   let current = 0;
   const run = () => {
+    const q = readQuery();
     // A link to a section on the page (#faq) is not a new check.
     if (location.hash && !new URLSearchParams(location.hash.slice(1)).has("q")) return;
     const id = ++current;
-    const q = readQuery();
     document.querySelector<HTMLInputElement>("#search-input")!.value = q;
     if (!q) return show("idle");
     void check(q, () => id !== current);

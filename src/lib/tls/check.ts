@@ -21,7 +21,7 @@ export function handshakeError(e: unknown): unknown {
     return new NetError("network", "The server uses a Diffie-Hellman key below 2048 bits, which is too weak today (NIST SP 800-131A), so we do not connect with it.", { cause: e });
   }
   if (code === "ERR_SSL_EXCESSIVE_MESSAGE_SIZE") {
-    return new NetError("network", "The server sent a certificate list larger than our TLS library accepts (100 KiB), so the check stopped.", { cause: e });
+    return new NetError("network", "The server sent a certificate list larger than our TLS library accepts (100 kB), so the check stopped.", { cause: e });
   }
   if (/WRONG_VERSION_NUMBER|PACKET_LENGTH_TOO_LONG|RECORD_LAYER_FAILURE/.test(code)) {
     return new NetError("network", "The server on port 443 did not answer with TLS.", { cause: e });

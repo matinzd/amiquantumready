@@ -228,7 +228,7 @@ export function buildTlsReport(f: TlsFacts): TlsReport {
     findings.push({
       severity: "high",
       title: "Certificates signed with SHA-1 or MD5",
-      detail: `${weakSig === 1 ? "One certificate in the chain is" : `${weakSig} certificates in the chain are`} signed with SHA-1 or MD5. NIST no longer approves SHA-1 for signatures (SP 800-131A). MD5 was never approved, and RFC 6151 says it is not acceptable for digital signatures. Attackers can create collisions for both today. Browsers reject such certificates.`,
+      detail: `${weakSig === 1 ? "One certificate in the chain is" : `${weakSig} certificates in the chain are`} signed with SHA-1 or MD5. NIST no longer approves SHA-1 for signatures (SP 800-131A). MD5 was never approved, and RFC 6151 says it is not acceptable for digital signatures. Attackers can create collisions for both today.`,
       count: 0,
     });
   }

@@ -3,7 +3,7 @@
 // always use 22 and 443, and tests pass a local port.
 
 import { execFileSync } from "node:child_process";
-import { mkdtempSync, readFileSync, rmSync } from "node:fs";
+import { mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import { createServer, type AddressInfo, type Server, type Socket } from "node:net";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
@@ -103,9 +103,11 @@ describe("checkTls against a local server", () => {
     tmp = mkdtempSync(join(tmpdir(), "server-checks-"));
     const ec = ["req", "-x509", "-newkey", "ec", "-pkeyopt", "ec_paramgen_curve:P-256", "-nodes", "-days", "1", "-subj", "/CN=localhost"];
     openssl(...ec, "-keyout", join(tmp, "key.pem"), "-out", join(tmp, "cert.pem"));
-    // About 170 KB of names: more than OpenSSL accepts for a certificate list (100 KiB).
-    const names = Array.from({ length: 4000 }, (_, i) => `DNS:host-${i}.padding-padding-padding.example`).join(",");
-    openssl(...ec, "-keyout", join(tmp, "big-key.pem"), "-out", join(tmp, "big.pem"), "-addext", `subjectAltName=${names}`);
+    // About 170 KB of names: more than OpenSSL accepts for a certificate list
+    // (100 kB). They go in a config file, because Linux limits one argument to 128 KiB.
+    const names = Array.from({ length: 4000 }, (_, i) => `DNS.${i + 1} = host-${i}.padding-padding-padding.example`).join("\n");
+    writeFileSync(join(tmp, "big.cnf"), `[req]\ndistinguished_name = dn\nx509_extensions = ext\n[dn]\n[ext]\nsubjectAltName = @names\n[names]\n${names}\n`);
+    openssl(...ec, "-config", join(tmp, "big.cnf"), "-keyout", join(tmp, "big-key.pem"), "-out", join(tmp, "big.pem"));
   });
   afterAll(() => rmSync(tmp, { recursive: true, force: true }));
 
