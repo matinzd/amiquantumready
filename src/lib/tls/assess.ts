@@ -190,6 +190,79 @@ const TRUST_REASONS: Record<string, string> = {
     "The certificate uses a key or signature that current TLS libraries reject as too weak, for example RSA below 2048 bits.",
 };
 
+// Chrome and P-256 CA keys. Source: Chrome Root Program, "Chrome will soon
+// block certificate chains that include P-256 CA keys", CCADB public list,
+// 2026-12-04 (https://groups.google.com/a/ccadb.org/g/public/c/E4M_IG6VT_o):
+//   "Due to the increasing urgency to move to post-quantum cryptography and,
+//   in the meantime, stronger classical algorithms, starting at 00:00:00 UTC
+//   on March 15, 2027, Chrome plans to block TLS server authentication
+//   certificates that chain to a root in the Chrome Root Store if any CA
+//   certificate in the chain has an ECDSA P-256 (secp256r1) key."
+//   "This covers roots and subordinate CAs (including cross-certificates)."
+//   "Subscriber keys are not affected at this time. A leaf certificate with a
+//   P-256 key will continue to work as long as no CA certificate in its chain
+//   uses P-256."
+//   "Aligned with CNSA 1.0, we recommend P-384, or RSA with a modulus of at
+//   least 3072 bits."
+// This is a trust deadline, not a quantum rating, so it stays out of
+// `findings` and does not change `overall`.
+
+/** When Chrome plans to start blocking chains with a P-256 CA key. */
+export const CHROME_P256_DEADLINE = new Date("2027-03-15T00:00:00Z");
+
+export type ChromeP256Status = "affected" | "not-affected" | "unknown";
+
+export interface ChromeP256 {
+  status: ChromeP256Status;
+  /** The deadline has passed on the check's clock. */
+  enforced: boolean;
+  /** Short text for the summary, e.g. "Affected: Chrome plans to stop trusting this chain on March 15, 2027". */
+  label: string;
+  /** CA certificates on the path with an ECDSA P-256 key. */
+  p256Cas: CertInfo[];
+  /** Card text when affected, otherwise the reason for the status. */
+  detail: string;
+  recommendation: string | null;
+}
+
+/** A CA certificate (not the server certificate) with an ECDSA P-256 key. */
+export const isP256Ca = (c: CertInfo) => c.role !== "server" && c.keyType === "ec" && c.curve === "P-256";
+
+export function chromeP256(f: TlsFacts, now: Date): ChromeP256 {
+  const enforced = now.getTime() >= CHROME_P256_DEADLINE.getTime();
+  const p256Cas = f.certificates.filter(isP256Ca);
+  const base = { enforced, p256Cas, recommendation: null };
+  if (!f.authorized || !f.rootFound) {
+    return {
+      ...base,
+      status: "unknown",
+      label: "Could not tell",
+      detail: "The chain did not validate or did not lead to a root, so we could not tell whether the change applies.",
+    };
+  }
+  if (p256Cas.length === 0) {
+    return {
+      ...base,
+      status: "not-affected",
+      label: "Not affected by the P-256 change",
+      detail: "No CA certificate in the chain our check saw has an ECDSA P-256 key.",
+    };
+  }
+  const names = p256Cas.map((c) => c.subject).join(", ");
+  return {
+    enforced,
+    p256Cas,
+    status: "affected",
+    label: enforced ? "Affected: Chrome no longer trusts this chain" : "Affected: Chrome plans to stop trusting this chain on March 15, 2027",
+    detail: `In the chain our check saw, ${names} ${p256Cas.length === 1 ? "is a CA certificate" : "are CA certificates"} with an ECDSA P-256 key. ${
+      enforced ? "Since" : "From"
+    } March 15, 2027, Chrome plans to block certificates whose chain to a Chrome root relies on such a CA certificate, and affected sites show a certificate error. The Chrome Root Program links this to the move to post-quantum cryptography. It is not a quantum break, and it does not change the quantum rating. Chrome builds its own path and can choose a different chain, so this result is based on the chain our check saw.`,
+    recommendation:
+      "Ask your certificate authority or hosting provider for a certificate from a chain without P-256 CA keys (the Chrome Root Program recommends P-384, or RSA of at least 3072 bits)" +
+      (enforced ? "." : ", and install it before March 15, 2027."),
+  };
+}
+
 export interface TlsReport {
   overall: Severity;
   keyExchange: KeyExchange;

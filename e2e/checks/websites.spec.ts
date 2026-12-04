@@ -98,6 +98,46 @@ test("says why the root's signature is not used, for a root in the trust store",
   await expect(report(page)).toContainText("The root is trusted because it is in the trust store, so its own signature is not used.");
 });
 
+test("shows that Chrome plans to distrust a chain with a P-256 CA key (cloudflare.com)", async ({ page }) => {
+  await mockEndpoint(page, "/api/tls/", { body: { result: TLS_CLOUDFLARE } });
+  await page.goto("/check/websites/#q=cloudflare.com");
+
+  await expect(stat(page, "Chrome")).toHaveText("Affected: Chrome plans to stop trusting this chain on March 15, 2027");
+  const card = report(page).locator("section", { has: page.getByRole("heading", { name: "Chrome and P-256 CA keys" }) });
+  await expect(card).toContainText("Action needed by March 15, 2027");
+  await expect(card).toContainText("based on the chain our check saw");
+  await expect(card).toContainText("P-384, or RSA of at least 3072 bits");
+  // Only the WE1 intermediate is tagged: the root is P-384 and the leaf key does not count.
+  const items = chain(page);
+  await expect(items.nth(1)).toContainText("P-256 CA key: Chrome distrust from March 15, 2027");
+  await expect(items.nth(0)).not.toContainText("P-256 CA key");
+  await expect(items.nth(2)).not.toContainText("P-256 CA key");
+  // The quantum rating does not change.
+  await expect(overall(page)).toHaveText("Overall: Moderate");
+});
+
+test("says Chrome no longer trusts the chain after March 15, 2027", async ({ page }) => {
+  await page.clock.setFixedTime(new Date("2027-03-15T00:00:00Z"));
+  await mockEndpoint(page, "/api/tls/", { body: { result: TLS_CLOUDFLARE } });
+  await page.goto("/check/websites/#q=cloudflare.com");
+  await expect(stat(page, "Chrome")).toHaveText("Affected: Chrome no longer trusts this chain");
+  await expect(chain(page).nth(1)).toContainText("P-256 CA key: Chrome distrust since March 15, 2027");
+});
+
+test("shows an RSA chain as not affected by the Chrome P-256 change (amazon.com)", async ({ page }) => {
+  await mockEndpoint(page, "/api/tls/", { body: { result: TLS_AMAZON } });
+  await page.goto("/check/websites/#q=amazon.com");
+  await expect(stat(page, "Chrome")).toHaveText("Not affected by the P-256 change");
+  await expect(report(page).getByRole("heading", { name: "Chrome and P-256 CA keys" })).toHaveCount(0);
+  await expect(report(page)).not.toContainText("P-256 CA key");
+});
+
+test("cannot tell the Chrome status for a chain that does not validate", async ({ page }) => {
+  await mockEndpoint(page, "/api/tls/", { body: { result: TLS_UNTRUSTED_ROOT } });
+  await page.goto("/check/websites/#q=untrusted-root.badssl.com");
+  await expect(report(page).locator('p:text-is("Chrome") + p')).toHaveText("Could not tell");
+});
+
 test("marks a certificate that expires soon", async ({ page }) => {
   await page.clock.setFixedTime(new Date("2027-01-25T00:00:00Z"));
   await mockEndpoint(page, "/api/tls/", { body: { result: TLS_CLOUDFLARE } });

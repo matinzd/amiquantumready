@@ -11,6 +11,7 @@ import { NetError } from "../src/lib/net/host";
 import {
   assessCert,
   buildTlsReport,
+  chromeP256,
   EXPIRES_SOON_DAYS,
   keyExchangeLabel,
   keyLabel,
@@ -299,6 +300,58 @@ describe("buildTlsReport with real handshakes", () => {
       const text = JSON.stringify(buildTlsReport(facts(host, host.match(/static-rsa|dh2048/) ? noChain : chainOf(host))));
       expect(text).not.toMatch(/quantum[- ]safe/i);
     }
+  });
+});
+
+// Chrome Root Program, CCADB public list, 2026-12-04: from March 15, 2027,
+// Chrome plans to block chains to a Chrome root "if any CA certificate in the
+// chain has an ECDSA P-256 (secp256r1) key". Leaf keys are not affected.
+describe("chromeP256", () => {
+  const before = new Date("2027-03-14T23:59:59Z");
+  const after = new Date("2027-03-15T00:00:00Z");
+  const p256 = (host: string) => chromeP256(facts(host), before).p256Cas.map((c) => c.subject);
+
+  it.each([
+    ["cloudflare.com", "affected", ["WE1"]],
+    ["google.com", "affected", ["WE2"]],
+    ["github.com", "affected", ["Sectigo Public Server Authentication CA DV E36"]],
+    ["amazon.com", "not-affected", []],
+    ["microsoft.com", "not-affected", []],
+    ["www.accv.es", "not-affected", []],
+    ["untrusted-root.badssl.com", "unknown", []],
+    ["sha1-intermediate.badssl.com", "unknown", []],
+    ["self-signed.badssl.com", "unknown", []],
+  ])("rates %s as %s", (host, status, cas) => {
+    expect(chromeP256(facts(host), before).status).toBe(status);
+    expect(p256(host)).toEqual(cas);
+  });
+
+  it("never flags the server certificate, even with a P-256 key (cloudflare.com)", () => {
+    expect(chainOf("cloudflare.com").certificates[0]).toMatchObject({ role: "server", curve: "P-256" });
+    const onlyLeaf = { ...facts("cloudflare.com"), certificates: chainOf("cloudflare.com").certificates.filter((c) => c.role !== "intermediate") };
+    expect(chromeP256(onlyLeaf, before).status).toBe("not-affected");
+  });
+
+  it("flags a P-256 root, not only intermediates", () => {
+    const root: CertInfo = { ...chainOf("cloudflare.com").certificates[2], curve: "P-256" };
+    const f = { ...facts("amazon.com"), certificates: [...chainOf("amazon.com").certificates.slice(0, 2), root] };
+    expect(chromeP256(f, before).p256Cas.map((c) => c.role)).toEqual(["root"]);
+  });
+
+  it("changes the wording on March 15, 2027 (UTC)", () => {
+    const b = chromeP256(facts("cloudflare.com"), before);
+    const a = chromeP256(facts("cloudflare.com"), after);
+    expect([b.enforced, b.label]).toEqual([false, "Affected: Chrome plans to stop trusting this chain on March 15, 2027"]);
+    expect([a.enforced, a.label]).toEqual([true, "Affected: Chrome no longer trusts this chain"]);
+    expect(b.recommendation).toContain("before March 15, 2027");
+    expect(a.recommendation).not.toContain("before");
+    expect(b.detail).toContain("based on the chain our check saw");
+  });
+
+  it("does not change the quantum rating", () => {
+    const r = buildTlsReport(facts("cloudflare.com"));
+    expect(r.overall).toBe("moderate");
+    expect(JSON.stringify(r)).not.toContain("P-256 CA");
   });
 });
 

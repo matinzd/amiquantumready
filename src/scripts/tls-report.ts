@@ -6,6 +6,9 @@ import { normalizeHost, readCheckResponse, RATE_LIMITED_MESSAGE, type NetErrorKi
 import {
   assessCert,
   buildTlsReport,
+  chromeP256,
+  isP256Ca,
+  type ChromeP256,
   keyExchangeLabel,
   keyLabel,
   protocolLabel,
@@ -69,7 +72,10 @@ const decor = (node: HTMLElement) => (node.setAttribute("aria-hidden", "true"), 
 const fact = (term: string, ...value: (Node | string | false)[]) =>
   el("div", "contents", el("dt", "text-slate-500", term), el("dd", "min-w-0 break-words text-slate-800", ...value));
 
-function certCard(c: CertInfo, selfSignedLeaf: boolean): HTMLElement {
+/** Warning style for the Chrome P-256 deadline. It is not a quantum severity, so it does not use those colors. */
+const WARN = "bg-orange-100 text-orange-950 ring-1 ring-inset ring-orange-300";
+
+function certCard(c: CertInfo, selfSignedLeaf: boolean, chrome: ChromeP256): HTMLElement {
   const a = assessCert(c);
   const role = selfSignedLeaf ? "Server certificate, self-signed" : ROLE[c.role];
   const signature =
@@ -87,7 +93,18 @@ function certCard(c: CertInfo, selfSignedLeaf: boolean): HTMLElement {
       el("h3", "min-w-0 flex-1 basis-56", el("span", "block text-sm text-slate-500", role, el("span", "sr-only", ":")), el("span", "block font-semibold break-words", c.subject)),
       badge(a.severity),
     ),
-    el("p", "mt-2", el("span", "inline-block rounded-full border border-slate-300 px-2 py-0.5 text-xs text-slate-600", sourceTag(c))),
+    el(
+      "p",
+      "mt-2 flex flex-wrap gap-2",
+      el("span", "inline-block rounded-full border border-slate-300 px-2 py-0.5 text-xs text-slate-600", sourceTag(c)),
+      chrome.status === "affected" &&
+        isP256Ca(c) &&
+        el(
+          "span",
+          `inline-block rounded-full px-2 py-0.5 text-xs font-semibold ${WARN}`,
+          chrome.enforced ? "P-256 CA key: Chrome distrust since March 15, 2027" : "P-256 CA key: Chrome distrust from March 15, 2027",
+        ),
+    ),
     el(
       "dl",
       "mt-3 grid grid-cols-[auto_minmax(0,1fr)] gap-x-4 gap-y-1.5 text-sm",
@@ -101,7 +118,7 @@ function certCard(c: CertInfo, selfSignedLeaf: boolean): HTMLElement {
 }
 
 /** The chain as an ordered list from the root down to the server certificate. */
-function chainList(f: TlsFacts): HTMLElement {
+function chainList(f: TlsFacts, chrome: ChromeP256): HTMLElement {
   const certs = [...f.certificates].reverse();
   const selfSignedLeaf = f.rootFound && f.certificates.length === 1;
   const top = f.certificates[f.certificates.length - 1];
@@ -124,7 +141,7 @@ function chainList(f: TlsFacts): HTMLElement {
     });
   }
   for (const c of certs) {
-    items.push({ node: c.role === "root" ? "border-ink bg-ink" : "border-ink bg-white", card: certCard(c, selfSignedLeaf) });
+    items.push({ node: c.role === "root" ? "border-ink bg-ink" : "border-ink bg-white", card: certCard(c, selfSignedLeaf, chrome) });
   }
   const list = el(
     "ol",
@@ -165,18 +182,45 @@ function render(host: string, f: TlsFacts, r: TlsReport): HTMLElement {
     el("p", "mt-1 font-mono break-all", host),
   );
 
+  const chrome = chromeP256(f, new Date());
+  const affected = chrome.status === "affected";
   const stats = el(
     "div",
     "mt-6 grid grid-cols-1 gap-3 sm:grid-cols-3",
     stat("Key exchange", keyExchangeLabel(f), true),
     stat("TLS version", protocolLabel(f.protocol), true),
     stat("Cipher suite", f.cipher, true),
+    el(
+      "div",
+      `rounded-xl border p-4 sm:col-span-3 ${affected ? "border-orange-300 bg-orange-50" : "border-slate-200 bg-white"}`,
+      el("p", "text-sm text-slate-500", "Chrome"),
+      el("p", "mt-1 font-bold break-words", chrome.label),
+      chrome.status === "unknown" && el("p", "mt-1 text-xs text-slate-500", chrome.detail),
+    ),
   );
+
+  const chromeSection =
+    affected &&
+    section(
+      "Chrome and P-256 CA keys",
+      el(
+        "article",
+        "mt-3 rounded-xl border border-orange-300 bg-white p-5",
+        el(
+          "div",
+          "flex flex-wrap items-center gap-2",
+          el("span", `rounded-full px-2.5 py-0.5 text-xs font-semibold ${WARN}`, chrome.enforced ? "Chrome no longer trusts this chain" : "Action needed by March 15, 2027"),
+          el("h3", "font-semibold", "CA keys that Chrome will stop trusting"),
+        ),
+        el("p", "mt-2 text-sm leading-relaxed text-slate-700", chrome.detail),
+        el("p", "mt-2 text-sm leading-relaxed font-medium text-slate-900", chrome.recommendation),
+      ),
+    );
 
   const trustedRoot = f.certificates.some((c) => c.role === "root" && c.inTrustStore);
   const table = section(
     "Certificate chain",
-    chainList(f),
+    chainList(f, chrome),
     f.unused.length > 0 &&
       el(
         "p",
@@ -208,9 +252,10 @@ function render(host: string, f: TlsFacts, r: TlsReport): HTMLElement {
     "",
     banner,
     stats,
+    chromeSection,
     section("Findings", findingCards(r.findings)),
     table,
-    section("Recommendations", recommendationList(r.recommendations)),
+    section("Recommendations", recommendationList(chrome.recommendation ? [chrome.recommendation, ...r.recommendations] : r.recommendations)),
     scope,
   );
 }
