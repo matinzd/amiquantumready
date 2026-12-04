@@ -81,11 +81,15 @@ export const FAQS = {
     },
     {
       q: "Which SSH servers support post-quantum key exchange?",
-      a: `OpenSSH 9.0 and later offer a hybrid of NTRU Prime and X25519, and OpenSSH 9.9 and later also offer a hybrid of ML-KEM-768 (FIPS 203) and X25519, which OpenSSH 10.0 clients prefer. As of ${GITHUB.checked}, github.com and gitlab.com offer hybrid ML-KEM key exchange. The client picks the method, so an old client still uses a classic one.`,
+      a: `OpenSSH 9.0 and later offer sntrup761x25519-sha512, a hybrid of NTRU Prime and X25519. OpenSSH 9.9 and later also offer mlkem768x25519-sha256, a hybrid of ML-KEM-768 (FIPS 203) and X25519, which OpenSSH 10.0 clients prefer. As of ${GITHUB.checked}, github.com and gitlab.com offer mlkem768x25519-sha256. The client picks the method, so an old client still uses a classic one.`,
     },
     {
       q: "Why are the host keys rated quantum-vulnerable?",
       a: "A large future quantum computer could forge RSA, ECDSA and Ed25519 signatures and so impersonate the server. It would have to do this during the connection, so sessions recorded today are not at risk from the host key. The key exchange protects recorded sessions.",
+    },
+    {
+      q: "My server still offers ssh-rsa or other legacy algorithms. Is that a problem?",
+      a: "Usually not. The client picks from the list the server offers, and current OpenSSH clients do not offer ssh-rsa, ssh-dss, arcfour or SHA-1 key exchange by default, so only old clients could use them. The report rates them Informational and suggests removing them. It rates them High only when a list offers nothing else, because then every client must use a weak algorithm.",
     },
     {
       q: "Why does the report not show my host key size?",
@@ -142,7 +146,7 @@ export const ALGORITHM_ROWS = [
     check: "SSH servers (key exchange and host keys)",
     href: "/check/ssh-servers/",
     vulnerable: "Classic key exchange (Curve25519, ECDH, Diffie-Hellman), RSA, ECDSA and Ed25519 host keys",
-    postQuantum: "Hybrid key exchange with ML-KEM-768 (FIPS 203) or NTRU Prime. For host keys, OpenSSH 10.6 added a hybrid of ML-DSA-44 (FIPS 204) and Ed25519.",
+    postQuantum: "Hybrid key exchange: mlkem768x25519-sha256 (ML-KEM-768, FIPS 203) or sntrup761x25519-sha512 (NTRU Prime). For host keys, OpenSSH 10.6 added ssh-mldsa44-ed25519, a hybrid of ML-DSA-44 (FIPS 204) and Ed25519.",
   },
   {
     check: "TLS key exchange of your browser",

@@ -96,7 +96,7 @@ export const SERVICES: Service[] = [
     inputLabel: "Host",
     placeholder: "ssh.example.com",
     checks: [
-      "Post-quantum hybrid key exchange (ML-KEM or NTRU Prime, combined with a classic method)",
+      "Post-quantum hybrid key exchange (mlkem768x25519-sha256, sntrup761x25519-sha512)",
       "Host key algorithms the server offers",
       "Legacy key exchange methods, ciphers and MACs",
     ],
