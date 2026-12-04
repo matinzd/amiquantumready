@@ -5,8 +5,11 @@ import { BlockList, isIP } from "node:net";
 import { Resolver } from "node:dns/promises";
 import { NetError, normalizeHost } from "./host";
 
-// IANA IPv4 Special-Purpose Address Registry (every entry, checked 2026-12-04),
-// plus multicast. Some entries are globally reachable (AS112, AMT, anycast), but
+// Ranges come from the IANA special-purpose registries (checked 2026-12-04):
+// https://www.iana.org/assignments/iana-ipv4-special-registry/
+// https://www.iana.org/assignments/iana-ipv6-special-registry/
+
+// Every entry of the IPv4 registry, plus multicast. Some entries are globally reachable (AS112, AMT, anycast), but
 // nobody needs to check them, so blocking all is simpler.
 const V4_BLOCKED: [string, number][] = [
   ["0.0.0.0", 8],
@@ -30,14 +33,16 @@ const V4_BLOCKED: [string, number][] = [
 ];
 
 // IPv6 is deny-by-default: only global unicast (2000::/3) is allowed. That
-// blocks loopback, unspecified, IPv4-mapped (::ffff:0:0/96), IPv4-compatible,
-// NAT64 (64:ff9b::/96), unique-local (fc00::/7, also AWS metadata fd00:ec2::254),
-// link-local, multicast and SRv6 without listing them.
+// blocks unspecified, loopback, IPv4-mapped (::ffff:0:0/96), IPv4-compatible
+// (::/96), local-use NAT64 (64:ff9b:1::/48), discard (100::/64), SRv6
+// (5f00::/16), unique-local (fc00::/7, also AWS metadata fd00:ec2::254),
+// link-local (fe80::/10) and multicast (ff00::/8) without listing them.
+// The one exception is well-known NAT64 (64:ff9b::/96): it is globally
+// reachable, so its embedded IPv4 address is checked instead.
 const V6_ALLOWED: [string, number][] = [["2000::", 3]];
 
-// Entries of the IANA IPv6 Special-Purpose Address Registry inside 2000::/3
-// (checked 2026-12-04).
-// 6to4 and Teredo embed IPv4 addresses, so they are blocked whole.
+// Entries of the IPv6 registry inside 2000::/3. 6to4 and Teredo embed IPv4
+// addresses, so they are blocked whole.
 const V6_BLOCKED: [string, number][] = [
   ["2001::", 23], // IETF protocol assignments: Teredo, benchmarking, ORCHID, and more
   ["2001:db8::", 32], // Documentation
@@ -55,6 +60,16 @@ function blockList(ranges: [string, number][], type: "ipv4" | "ipv6"): BlockList
 const v4Blocked = blockList(V4_BLOCKED, "ipv4");
 const v6Allowed = blockList(V6_ALLOWED, "ipv6");
 const v6Blocked = blockList(V6_BLOCKED, "ipv6");
+const nat64 = blockList([["64:ff9b::", 96]], "ipv6");
+
+/** The IPv4 address in the last 32 bits of an IPv6 address. */
+function lastV4(ip: string): string {
+  const [head, tail = ""] = new URL(`http://[${ip}]/`).hostname.slice(1, -1).split("::");
+  const parts = (s: string) => (s ? s.split(":") : []);
+  const groups = [...parts(head), ...Array(8 - parts(head).length - parts(tail).length).fill("0"), ...parts(tail)];
+  const [hi, lo] = groups.slice(6).map((g) => parseInt(g, 16));
+  return [hi >> 8, hi & 255, lo >> 8, lo & 255].join(".");
+}
 
 /** True when `ip` is a public unicast address that the checks may connect to. */
 export function isPublicAddress(ip: string): boolean {
@@ -62,6 +77,7 @@ export function isPublicAddress(ip: string): boolean {
     case 4:
       return !v4Blocked.check(ip, "ipv4");
     case 6:
+      if (nat64.check(ip, "ipv6")) return !v4Blocked.check(lastV4(ip), "ipv4");
       return v6Allowed.check(ip, "ipv6") && !v6Blocked.check(ip, "ipv6");
     default:
       return false;

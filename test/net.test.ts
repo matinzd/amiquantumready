@@ -41,7 +41,7 @@ describe("normalizeHost", () => {
 });
 
 describe("isPublicAddress", () => {
-  it.each(["8.8.8.8", "1.1.1.1", "104.16.132.229", "2606:4700::1111", "2a00:1450:4001:80b::200e", "2620:fe::fe"])(
+  it.each(["8.8.8.8", "1.1.1.1", "104.16.132.229", "2606:4700::1111", "2a00:1450:4001:80b::200e", "2620:fe::fe", "64:ff9b::808:808", "64:ff9b::1.1.1.1"])(
     "allows %s",
     (ip) => expect(isPublicAddress(ip)).toBe(true),
   );
@@ -57,9 +57,13 @@ describe("isPublicAddress", () => {
     ["172.16.0.1", "private"],
     ["172.31.255.255", "private"],
     ["192.0.0.170", "NAT64 discovery"],
+    ["192.0.0.9", "PCP anycast"],
     ["192.0.2.1", "TEST-NET-1"],
+    ["192.31.196.1", "AS112-v4"],
+    ["192.52.193.1", "AMT"],
     ["192.88.99.1", "6to4 relay"],
     ["192.168.1.1", "private"],
+    ["192.175.48.1", "AS112 direct delegation"],
     ["198.18.0.1", "benchmarking"],
     ["198.51.100.7", "TEST-NET-2"],
     ["203.0.113.9", "TEST-NET-3"],
@@ -75,11 +79,20 @@ describe("isPublicAddress", () => {
     ["::127.0.0.1", "IPv4-compatible"],
     ["::ffff:0:a00:1", "IPv4-translated (SIIT)"],
     ["64:ff9b::a00:1", "NAT64 to 10.0.0.1"],
+    ["64:ff9b::169.254.169.254", "NAT64 to metadata"],
+    ["64:ff9b::7f00:1", "NAT64 to loopback"],
     ["64:ff9b:1::1", "local NAT64"],
     ["100::1", "discard"],
+    ["100:0:0:1::1", "dummy prefix"],
     ["2001::1", "Teredo"],
     ["2001:0:4136:e378:8000:63bf:3fff:fdd2", "Teredo"],
+    ["2001:1::1", "PCP anycast"],
     ["2001:2::1", "benchmarking"],
+    ["2001:3::1", "AMT"],
+    ["2001:4:112::1", "AS112-v6"],
+    ["2001:10::1", "ORCHID"],
+    ["2001:20::1", "ORCHIDv2"],
+    ["2001:30::1", "drone remote ID"],
     ["2001:db8::1", "documentation"],
     ["2002:7f00:1::1", "6to4 of 127.0.0.1"],
     ["2002:808:808::1", "6to4 of a public address"],

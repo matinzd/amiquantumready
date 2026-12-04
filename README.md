@@ -50,7 +50,7 @@ curl -X POST -H 'Content-Type: application/json' -d '{"host":"example.com"}' htt
 The website (`/api/tls/`) and SSH server (`/api/ssh/`) checks connect from our server to a host the visitor names. So that nobody can use them to reach private networks, `src/lib/net/` does this for each request:
 
 - Accepts only a bare hostname or a public IP address: no scheme, port, path or user info. IPv4 shorthand such as `0x7f.1` is turned into its dotted form before the check.
-- Resolves A and AAAA records and refuses the host if any address is private, loopback, link-local, CGNAT, multicast, reserved, documentation, benchmarking or cloud metadata. IPv4 ranges come from the IANA special-purpose registry. IPv6 allows only global unicast (`2000::/3`) and blocks the special ranges in it, including 6to4, Teredo and NAT64.
+- Resolves A and AAAA records and refuses the host if any address is private, loopback, link-local, CGNAT, multicast, reserved, documentation, benchmarking or cloud metadata. IPv4 ranges come from the IANA special-purpose registry. IPv6 allows only global unicast (`2000::/3`) and blocks the special ranges in it, including 6to4 and Teredo. For NAT64 (`64:ff9b::/96`), the embedded IPv4 address is checked.
 - Connects to the vetted address, not the name again, so a second DNS answer cannot change the target. The ports are fixed: 443 for TLS and 22 for SSH.
 - Stops after 8 seconds in total and after 64 KiB read.
 - Takes the hostname only in a POST body, never logs it, and never puts it in error messages.
