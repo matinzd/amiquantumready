@@ -36,6 +36,8 @@ export interface TlsFacts {
   group: string | null;
   /** "TLSGroup", "ECDH" or "DH"; null when unknown. */
   groupType: string | null;
+  /** Key size Node.js reports for ECDH and DH (for DH, the only way to tell its strength); null otherwise. */
+  groupBits: number | null;
   /** The chain validated against Node.js's built-in root certificates and matches the hostname. */
   authorized: boolean;
   /** Node.js error code when `authorized` is false. */
@@ -114,6 +116,7 @@ export function keyExchangeKind(f: TlsFacts): KeyExchange {
 /** Readable name for the key exchange, e.g. X25519MLKEM768, X25519, P-256. */
 export function keyExchangeLabel(f: TlsFacts): string {
   if (f.group) return curveName(f.group);
+  if (f.groupType === "DH") return f.groupBits ? `DHE ${f.groupBits}-bit` : "DHE";
   return f.cipher.startsWith("TLS_RSA_") ? "RSA key transport" : "Unknown";
 }
 
@@ -187,7 +190,7 @@ export function buildTlsReport(f: TlsFacts): TlsReport {
     findings.push({
       severity: "info",
       title: "Certificate not trusted",
-      detail: `${reason} Browsers show a warning for this site. This is not a quantum issue, but visitors cannot know they reached the real site.`,
+      detail: `${reason} Browsers may show a warning for this site. This is not a quantum issue, but visitors cannot know they reached the real site.`,
       count: 0,
     });
     recommendations.push("Fix the certificate problem so that browsers trust the site.");
@@ -214,8 +217,8 @@ export function buildTlsReport(f: TlsFacts): TlsReport {
     findings.push({
       severity: "high",
       title: "Certificates signed with SHA-1 or MD5",
-      detail: "NIST no longer approves SHA-1 or MD5 for signatures (SP 800-131A), and attackers can create collisions for both today. Browsers reject such certificates.",
-      count: weakSig,
+      detail: `${weakSig === 1 ? "One certificate in the chain is" : `${weakSig} certificates in the chain are`} signed with SHA-1 or MD5. NIST no longer approves them for signatures (SP 800-131A), and attackers can create collisions for both today. Browsers reject such certificates.`,
+      count: 0,
     });
   }
   if (dsa > 0) {

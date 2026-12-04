@@ -8,7 +8,7 @@ import type { AddressInfo } from "node:net";
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
 import { toNetError } from "../src/lib/net/connect";
 import { NetError } from "../src/lib/net/host";
-import { assessCert, buildTlsReport, keyLabel, signatureLabel, type CertInfo, type TlsFacts } from "../src/lib/tls/assess";
+import { assessCert, buildTlsReport, keyExchangeLabel, keyLabel, signatureLabel, type CertInfo, type TlsFacts } from "../src/lib/tls/assess";
 import { describeChain } from "../src/lib/tls/cert";
 import { handshakeError } from "../src/lib/tls/check";
 
@@ -178,6 +178,12 @@ describe("buildTlsReport with real handshakes", () => {
     expect(r.findings[0].detail).toContain("no forward secrecy");
   });
 
+  it("names finite-field Diffie-Hellman by its size and rates it classical (dh2048.badssl.com)", () => {
+    const f = facts("dh2048.badssl.com", []);
+    expect(keyExchangeLabel(f)).toBe("DHE 2048-bit");
+    expect(buildTlsReport(f).keyExchange).toBe("classical");
+  });
+
   it("rates an unknown key exchange as informational, never as classical", () => {
     const r = buildTlsReport({ ...facts("cloudflare.com", []), group: null, groupType: null });
     expect(r.keyExchange).toBe("unknown");
@@ -192,7 +198,7 @@ describe("buildTlsReport with real handshakes", () => {
 
   it("never calls a site quantum-safe", () => {
     for (const host of Object.keys(handshakes)) {
-      const text = JSON.stringify(buildTlsReport(facts(host, host === "static-rsa.badssl.com" ? [] : chainOf(host))));
+      const text = JSON.stringify(buildTlsReport(facts(host, host.match(/static-rsa|dh2048/) ? [] : chainOf(host))));
       expect(text).not.toMatch(/quantum[- ]safe/i);
     }
   });
@@ -204,6 +210,7 @@ describe("handshakeError", () => {
   it.each([
     ["ERR_SSL_UNSUPPORTED_PROTOCOL", "TLS 1.1 or older"],
     ["ERR_SSL_TLSV1_ALERT_PROTOCOL_VERSION", "TLS 1.1 or older"],
+    ["ERR_SSL_DH_KEY_TOO_SMALL", "below 2048 bits"],
     ["ERR_SSL_WRONG_VERSION_NUMBER", "did not answer with TLS"],
     ["ERR_SSL_SSL/TLS_ALERT_HANDSHAKE_FAILURE", "handshake failed"],
   ])("explains %s", (code, text) => {
@@ -234,15 +241,16 @@ describe("Node.js default TLS client", () => {
   });
   afterAll(() => rmSync(tmp, { recursive: true, force: true }));
 
-  async function handshake(server: tls.TlsOptions) {
+  async function handshake(server: tls.TlsOptions, client: tls.ConnectionOptions = {}) {
     const srv = tls.createServer({ key, cert, ...server }, (s) => s.end());
     srv.on("tlsClientError", () => {});
     await new Promise<void>((r) => srv.listen(0, "127.0.0.1", r));
     const port = (srv.address() as AddressInfo).port;
     try {
-      return await new Promise<{ name?: string; type?: string; protocol: string | null }>((resolve, reject) => {
-        const s = tls.connect({ host: "127.0.0.1", port, rejectUnauthorized: false }, () => {
-          resolve({ ...(s.getEphemeralKeyInfo() as { name?: string; type?: string }), protocol: s.getProtocol() });
+      type Info = { name?: string; type?: string; size?: number; protocol: string | null; authorizationError?: unknown };
+      return await new Promise<Info>((resolve, reject) => {
+        const s = tls.connect({ host: "127.0.0.1", port, rejectUnauthorized: false, ...client }, () => {
+          resolve({ ...(s.getEphemeralKeyInfo() as object), protocol: s.getProtocol(), authorizationError: s.authorizationError });
           s.destroy();
         });
         s.on("error", reject);
@@ -258,6 +266,16 @@ describe("Node.js default TLS client", () => {
 
   it("reports a classical group as ECDH", async () => {
     expect(await handshake({ ecdhCurve: "X25519" })).toMatchObject({ name: "X25519", type: "ECDH" });
+  });
+
+  it("reports finite-field Diffie-Hellman as DH with a size and no name", async () => {
+    const info = await handshake({ ecdhCurve: "ffdhe2048" });
+    expect(info).toMatchObject({ type: "DH", size: 2048 });
+    expect(info.name).toBeUndefined();
+  });
+
+  it("reports a certificate for another name as ERR_TLS_CERT_ALTNAME_INVALID", async () => {
+    expect(await handshake({}, { servername: "example.com", ca: cert })).toMatchObject({ authorizationError: "ERR_TLS_CERT_ALTNAME_INVALID" });
   });
 
   it("refuses TLS 1.1, and handshakeError explains it", async () => {

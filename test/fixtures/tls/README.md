@@ -35,6 +35,7 @@ openssl req -x509 -newkey ML-DSA-65 -nodes -keyout /dev/null -days 3650 -subj "/
 
 What Node.js 24.22.1 (OpenSSL 3.5) reported for one connection to port 443
 with default settings and `rejectUnauthorized: false`: `getProtocol()`,
-`getCipher().standardName`, `getEphemeralKeyInfo()` (`name` and `type`),
+`getCipher().standardName`, `getEphemeralKeyInfo()` (`name`, `type` and `size`),
 `authorized` and `authorizationError`. `static-rsa.badssl.com` uses RSA key
-transport, so Node.js reports no key exchange group.
+transport, so Node.js reports no key exchange group. `dh2048.badssl.com`
+uses finite-field Diffie-Hellman, which Node.js reports with a size but no name.

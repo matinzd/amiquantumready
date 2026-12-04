@@ -137,7 +137,7 @@ export const ALGORITHM_ROWS = [
   {
     check: "TLS key exchange and certificates of a website",
     href: "/check/websites/",
-    vulnerable: "X25519, ECDHE and RSA key exchange; RSA, ECDSA and EdDSA certificates",
+    vulnerable: "X25519, ECDHE, DHE and RSA key exchange; RSA, ECDSA and EdDSA certificates",
     postQuantum: "X25519MLKEM768 for key exchange (FIPS 203). Public certificate authorities do not issue ML-DSA (FIPS 204) certificates yet.",
   },
   {

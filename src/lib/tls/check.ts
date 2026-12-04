@@ -17,6 +17,9 @@ export function handshakeError(e: unknown): unknown {
   if (/UNSUPPORTED_PROTOCOL|PROTOCOL_VERSION/.test(code)) {
     return new NetError("network", "The server supports only TLS 1.1 or older. These versions are deprecated (RFC 8996), so we do not connect with them.", { cause: e });
   }
+  if (code === "ERR_SSL_DH_KEY_TOO_SMALL") {
+    return new NetError("network", "The server uses a Diffie-Hellman key below 2048 bits, which is too weak today (NIST SP 800-131A), so we do not connect with it.", { cause: e });
+  }
   if (/WRONG_VERSION_NUMBER|PACKET_LENGTH_TOO_LONG|RECORD_LAYER_FAILURE/.test(code)) {
     return new NetError("network", "The server on port 443 did not answer with TLS.", { cause: e });
   }
@@ -44,12 +47,13 @@ export async function checkTls(target: Target, signal: AbortSignal): Promise<Tls
     throw handshakeError(e);
   }
   try {
-    const kx = (socket.getEphemeralKeyInfo() ?? {}) as { type?: string; name?: string };
+    const kx = (socket.getEphemeralKeyInfo() ?? {}) as { type?: string; name?: string; size?: number };
     return {
       protocol: socket.getProtocol() ?? "unknown",
       cipher: socket.getCipher().standardName,
       group: kx.name ?? null,
       groupType: kx.type ?? null,
+      groupBits: kx.size ?? null,
       authorized: socket.authorized,
       authorizationError: socket.authorized ? null : String(socket.authorizationError ?? "unknown"),
       certificates: describeChain(chain(socket)),
