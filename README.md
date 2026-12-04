@@ -2,7 +2,7 @@
 
 Check if your digital footprint is ready for quantum computers.
 
-The site reads public data about your online accounts, identifies the cryptographic algorithms in use, and tells you which ones a future quantum computer could break. Working checks: **GitHub** and **GitLab.com** (public SSH and GPG keys of any user), **email** (the PGP key published on keys.openpgp.org), **domains** (DNSSEC signing algorithms, via Google Public DNS), and **your browser** (whether its HTTPS connections use post-quantum key exchange, via Cloudflare Research's public test endpoint).
+The site reads public data about your online accounts, identifies the cryptographic algorithms in use, and tells you which ones a future quantum computer could break. Working checks: **GitHub** and **GitLab.com** (public SSH and GPG keys of any user), **email** (the PGP key published on keys.openpgp.org), **domains** (DNSSEC signing algorithms, via Google Public DNS), **SSH servers** (key exchange, host key, cipher and MAC algorithms a server offers on port 22, read by our server function), and **your browser** (whether its HTTPS connections use post-quantum key exchange, via Cloudflare Research's public test endpoint).
 
 Live site: https://amiquantumready.org
 
@@ -17,12 +17,31 @@ Live site: https://amiquantumready.org
 
 | Rating | Meaning | Examples |
 | --- | --- | --- |
-| High | Weak or deprecated today | DSA and Elgamal, RSA below 2048 bits (no longer approved by NIST for new signatures), DNSSEC algorithms that IANA says must not be used for signing |
-| Moderate | Not broken today; a large future quantum computer could break it | RSA 2048+, ECDSA, EdDSA (including security keys), ECDH, classical TLS key exchange |
-| Informational | Context, no action needed now | Unknown key types, expired or revoked keys, the older Kyber draft in TLS |
-| No findings | Nothing to rate, or post-quantum | Account has no public keys, PGP keys that are all post-quantum, ML-KEM key exchange in the browser |
+| High | Weak or deprecated today | DSA and Elgamal, RSA below 2048 bits (no longer approved by NIST for new signatures), DNSSEC algorithms that IANA says must not be used for signing, legacy algorithms an SSH server offers (see below) |
+| Moderate | Not broken today; a large future quantum computer could break it | RSA 2048+, ECDSA, EdDSA (including security keys), ECDH, classical TLS key exchange, an SSH server with only classical key exchange, classical SSH host key algorithms |
+| Informational | Context, no action needed now | Unknown key types or algorithm names, expired or revoked keys, the older Kyber draft in TLS, SHA-1 or legacy MAC algorithms that SSH standards still allow |
+| No findings | Nothing to rate, or post-quantum | Account has no public keys, PGP keys that are all post-quantum, ML-KEM key exchange in the browser, post-quantum hybrid key exchange on an SSH server |
 
-An account, domain or email address is rated by its weakest key.
+An account, domain or email address is rated by its weakest key. An SSH server is rated by its worst finding.
+
+SSH server ratings (`src/lib/ssh/rating.ts`, sources checked 2026-12-04). The server's offer is rated, not the method a client picks:
+
+| Algorithms offered | Rating | Source |
+| --- | --- | --- |
+| `mlkem768x25519-sha256`, `mlkem768nistp256-sha256`, `mlkem1024nistp384-sha384`, `sntrup761x25519-sha512` (and `@openssh.com`) | No findings (post-quantum hybrid) | OpenSSH 9.0, 9.9 and 10.0 release notes |
+| Only classical key exchange (Curve25519, ECDH, Diffie-Hellman) | Moderate (harvest now, decrypt later) | |
+| `diffie-hellman-group1-sha1`, `diffie-hellman-group-exchange-sha1`, `gss-group1-sha1-*`, `gss-gex-sha1-*`, `gss-group14-sha1-*` | High | RFC 9142: SHOULD NOT ("deprecated", section 6) |
+| `rsa1024-sha1` | High | RFC 9142: MUST NOT |
+| `diffie-hellman-group14-sha1` | Informational | RFC 9142: MAY, "put at the end of the list" |
+| `rsa-sha2-*`, `ecdsa-sha2-*`, `ssh-ed25519`, `sk-*` host keys | Moderate (forgery needs a quantum computer during the connection) | |
+| `ssh-rsa` (SHA-1 signatures) | High | RFC 8332 section 1 ("deficient"); OpenSSH 8.8 disabled it by default |
+| `ssh-dss` | High | RFC 8332 section 1; OpenSSH 7.0 disabled it by default, 10.0 removed it |
+| `arcfour`, `arcfour128`, `arcfour256` | High (legacy) | RFC 8758: MUST NOT |
+| `3des-cbc`, `blowfish-cbc`, `cast128-cbc` | High (legacy) | OpenSSH 7.4 ("64-bit block ciphers are not safe"); 7.6 removed Blowfish and CAST |
+| `none` cipher or MAC | High (legacy) | RFC 4253 sections 6.3 and 6.4: NOT RECOMMENDED |
+| `hmac-md5*`, `hmac-sha1-96*`, `hmac-ripemd160*` | Informational (legacy) | OpenSSH 7.2 disabled them by default; no practical attack on these HMACs is known |
+
+The check reads only the server's KEXINIT message, so it sees which host key algorithms are offered, not the host key itself or its size.
 
 Facts about each host (minimum RSA size, post-quantum key exchange, settings path) live in `src/lib/platforms.ts` with their sources. For example, RSA keys from 2048 to 3071 bits get an extra note on GitHub, which requires at least 3072 bits for new RSA keys (since October 14, 2026). Expired keys (GitLab) are listed but not rated.
 
@@ -81,11 +100,13 @@ src/
     net/connect.ts      Server only: TLS and TCP connections to a vetted address, deadline, byte cap
     net/handler.ts      Server only: request handling shared by the endpoints
     tls/check.ts        Server only: website TLS check
-    ssh/server.ts       Server only: SSH server check
+    ssh/kexinit.ts      SSH identification line and KEXINIT packet parser
+    ssh/server.ts       Server only: SSH server check (reads KEXINIT on port 22, then closes)
+    ssh/rating.ts       SSH server algorithm ratings, findings and recommendations
   scripts/              Browser code that runs a check and renders its report
     ui.ts               Shared report building blocks
     account-report.ts   GitHub and GitLab (SSH and GPG keys)
-    email-report.ts, domain-report.ts, browser-report.ts
+    email-report.ts, domain-report.ts, browser-report.ts, ssh-server-report.ts
   components/           AccountCheck (page shared by code hosts), SearchForm,
                         ServiceCard, FaqSection, Notice, Logo
   pages/check/<id>.astro       One page per available check
@@ -94,7 +115,7 @@ src/
   pages/privacy.astro          Privacy policy. Update it when the site sends data anywhere new.
   layouts/Layout.astro         Shared layout, SEO tags, header menu, Vercel Web Analytics and its URL filter
 test/                   Vitest tests. Fixtures come from real tools (ssh-keygen,
-                        GnuPG 2.5) and real DNS answers.
+                        GnuPG 2.5), real DNS answers and real SSH KEXINIT packets.
 scripts/indexnow.mjs    Sends the sitemap URLs to IndexNow
 scripts/preview.mjs     Serves the static build locally
 design/                 Source for public/og-image.png (the link preview image)
