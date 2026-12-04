@@ -1,0 +1,29 @@
+---
+import type { Breadcrumb } from "../lib/seo";
+
+interface Props {
+  items: Breadcrumb[];
+  align?: "left" | "center";
+}
+const { items, align = "left" } = Astro.props;
+---
+
+<nav aria-label="Breadcrumb" class:list={["mb-4 text-xs text-slate-400", align === "center" && "flex justify-center"]}>
+  <ol class="flex flex-wrap items-center gap-1.5">
+    {
+      items.map((item, i) => {
+        const last = i === items.length - 1;
+        return (
+          <li class="flex items-center gap-1.5">
+            {i > 0 && <span aria-hidden="true" class="text-slate-600">/</span>}
+            {last ? (
+              <span aria-current="page" class="text-slate-200">{item.name}</span>
+            ) : (
+              <a href={item.path} class="transition-colors hover:text-white hover:underline underline-offset-2">{item.name}</a>
+            )}
+          </li>
+        );
+      })
+    }
+  </ol>
+</nav>
