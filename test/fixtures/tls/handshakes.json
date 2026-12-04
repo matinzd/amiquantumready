@@ -79,5 +79,23 @@
     "groupBits": 2048,
     "authorized": true,
     "authorizationError": null
+  },
+  "www.accv.es": {
+    "protocol": "TLSv1.2",
+    "cipher": "TLS_ECDHE_RSA_WITH_AES_128_GCM_SHA256",
+    "group": "prime256v1",
+    "groupType": "ECDH",
+    "groupBits": 256,
+    "authorized": true,
+    "authorizationError": null
+  },
+  "untrusted-root.badssl.com": {
+    "protocol": "TLSv1.2",
+    "cipher": "TLS_ECDHE_RSA_WITH_AES_128_GCM_SHA256",
+    "group": "prime256v1",
+    "groupType": "ECDH",
+    "groupBits": 256,
+    "authorized": false,
+    "authorizationError": "SELF_SIGNED_CERT_IN_CHAIN"
   }
 }

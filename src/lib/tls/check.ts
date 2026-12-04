@@ -3,12 +3,13 @@
 // post-quantum X25519MLKEM768 group (test/tls.test.ts checks this), and reads
 // what the server chose.
 
-import type { PeerCertificate, TLSSocket } from "node:tls";
+import type { X509Certificate } from "node:crypto";
+import type { TLSSocket } from "node:tls";
 import { connectTls } from "../net/connect";
 import type { Target } from "../net/guard";
 import { NetError } from "../net/host";
 import type { TlsFacts } from "./assess";
-import { describeChain } from "./cert";
+import { buildChain, trustStore } from "./cert";
 
 /** Gives TLS handshake failures a clearer message. Other errors pass through. */
 export function handshakeError(e: unknown): unknown {
@@ -29,15 +30,18 @@ export function handshakeError(e: unknown): unknown {
   return new NetError("network", "The TLS handshake failed. The server may support only old TLS versions or cipher suites.", { cause: e });
 }
 
-/** DER certificates the socket received, leaf first. */
-function chain(socket: TLSSocket): Buffer[] {
+/**
+ * The certificates the server sent, in the order it sent them. Unlike
+ * getPeerCertificate(true), this walk adds nothing from the trust store.
+ */
+function sentCertificates(socket: TLSSocket): Buffer[] {
   const ders: Buffer[] = [];
   const seen = new Set<string>();
-  let cert: PeerCertificate | undefined = socket.getPeerCertificate(true);
-  while (cert?.raw && !seen.has(cert.fingerprint256)) {
+  let cert: X509Certificate | undefined = socket.getPeerX509Certificate();
+  while (cert && !seen.has(cert.fingerprint256)) {
     seen.add(cert.fingerprint256);
     ders.push(cert.raw);
-    cert = (cert as { issuerCertificate?: PeerCertificate }).issuerCertificate;
+    cert = cert.issuerCertificate;
   }
   return ders;
 }
@@ -60,7 +64,7 @@ export async function checkTls(target: Target, signal: AbortSignal, port?: numbe
       groupBits: kx.size ?? null,
       authorized: socket.authorized,
       authorizationError: socket.authorized ? null : String(socket.authorizationError ?? "unknown"),
-      certificates: describeChain(chain(socket)),
+      ...buildChain(sentCertificates(socket), trustStore()),
     };
   } finally {
     socket.destroy();

@@ -9,11 +9,22 @@
 //   bits in publicly trusted certificates. NIST never approved MD5; RFC 6151
 //   says MD5 "is no longer acceptable where collision resistance is required
 //   such as digital signatures".
+//
+// Roots: only the key is rated. RFC 5280 section 6.1.1 (d) makes the trust
+// anchor an input to path validation: its name and public key, "trusted
+// because it was delivered to the path processing procedure by some
+// trustworthy out-of-band procedure". Section 6.1: "When the trust anchor is
+// provided in the form of a self-signed certificate, this self-signed
+// certificate is not included as part of the prospective certification path."
+// So a SHA-1 self-signature on a root is not a weakness.
 
 import type { Finding, Severity } from "../assess";
 
-/** One certificate from the chain the server sent, as plain JSON. */
+export type CertRole = "server" | "intermediate" | "root";
+
+/** One certificate on the path from the server certificate to the root, as plain JSON. */
 export interface CertInfo {
+  role: CertRole;
   /** Common name, or the first DNS name for a certificate without one. */
   subject: string;
   issuer: string;
@@ -29,9 +40,23 @@ export interface CertInfo {
   /** ISO 8601. */
   validFrom: string;
   validTo: string;
+  /** "sent": the server sent it. "trust-store": our server added it from its trust store. */
+  source: "sent" | "trust-store";
+  /** It is in our server's trust store (the Mozilla list that Node.js ships with). */
+  inTrustStore: boolean;
 }
 
-export interface TlsFacts {
+/** The certificate path our server rebuilt from what the server sent and its trust store. */
+export interface ChainFacts {
+  /** Server certificate first, root last when found. */
+  certificates: CertInfo[];
+  /** The path ends in a self-signed certificate (a root, or a self-signed server certificate). */
+  rootFound: boolean;
+  /** Certificates the server sent that are not on the path, such as a cross-signed copy of the root. Not rated. */
+  unused: { subject: string; issuer: string }[];
+}
+
+export interface TlsFacts extends ChainFacts {
   /** "TLSv1.3" or "TLSv1.2". */
   protocol: string;
   /** IANA cipher suite name, e.g. TLS_AES_256_GCM_SHA384. */
@@ -46,8 +71,6 @@ export interface TlsFacts {
   authorized: boolean;
   /** Node.js error code when `authorized` is false. */
   authorizationError: string | null;
-  /** Leaf first. A self-signed root at the end of the chain is left out. */
-  certificates: CertInfo[];
 }
 
 const CURVES: Record<string, string> = { prime256v1: "P-256", secp384r1: "P-384", secp521r1: "P-521" };
@@ -93,9 +116,27 @@ export function keyLabel(c: CertInfo): string {
 const SEVERITY_ORDER: Severity[] = ["high", "moderate", "info", "none"];
 const worst = (a: Severity, b: Severity) => (SEVERITY_ORDER.indexOf(a) <= SEVERITY_ORDER.indexOf(b) ? a : b);
 
-/** Rates one certificate by its own key and by the signature its issuer made on it. */
+/** Days before expiry at which a certificate counts as "expires soon". */
+export const EXPIRES_SOON_DAYS = 14;
+
+export type Validity = "valid" | "expires-soon" | "expired" | "not-yet-valid";
+
+export function validity(c: CertInfo, now: Date): Validity {
+  const t = now.getTime();
+  if (t < Date.parse(c.validFrom)) return "not-yet-valid";
+  const left = Date.parse(c.validTo) - t;
+  if (left < 0) return "expired";
+  return left <= EXPIRES_SOON_DAYS * 86_400_000 ? "expires-soon" : "valid";
+}
+
+/**
+ * Rates one certificate by its own key and by the signature its issuer made on
+ * it. For a root, only the key counts: its self-signature is not used for trust.
+ */
 export function assessCert(c: CertInfo): { severity: Severity; summary: string } {
-  const sig = SIGNATURES[c.signatureOid];
+  const root = c.role === "root";
+  // A root's self-signature is not checked, so any algorithm counts as known.
+  const sig: (typeof SIGNATURES)[string] | undefined = root ? { label: "self-signed" } : SIGNATURES[c.signatureOid];
   if (isRsa(c) && (c.keyBits ?? 0) < 2048)
     return { severity: "high", summary: "RSA below 2048 bits is deprecated: NIST no longer approves it for new signatures." };
   if (sig?.weak === "MD5") return { severity: "high", summary: "Signed with MD5, which RFC 6151 says is not acceptable for digital signatures." };
@@ -104,6 +145,13 @@ export function assessCert(c: CertInfo): { severity: Severity; summary: string }
   const keyPq = isPqKey(c.keyType);
   if ((!keyPq && !CLASSICAL_KEYS.has(c.keyType)) || !sig)
     return { severity: "info", summary: "We do not recognize this key type or signature algorithm, so we could not assess it." };
+  if (root) {
+    if (keyPq) return { severity: "none", summary: "Post-quantum key." };
+    return {
+      severity: "moderate",
+      summary: "Not broken today. A large future quantum computer could work out this root's private key and sign false certificates. That needs the quantum computer at the time of the attack.",
+    };
+  }
   if (keyPq && sig.pq) return { severity: "none", summary: "Post-quantum key and signature." };
   return { severity: "moderate", summary: "Not broken today. A large future quantum computer could forge this certificate." };
 }
@@ -209,7 +257,7 @@ export function buildTlsReport(f: TlsFacts): TlsReport {
   const certs = f.certificates.map((c) => ({ c, a: assessCert(c) }));
   const count = (pred: (x: (typeof certs)[number]) => boolean) => certs.filter(pred).length;
   const shortRsa = count(({ c }) => isRsa(c) && (c.keyBits ?? 0) < 2048);
-  const weakSig = count(({ c }) => !!SIGNATURES[c.signatureOid]?.weak);
+  const weakSig = count(({ c }) => c.role !== "root" && !!SIGNATURES[c.signatureOid]?.weak);
   const dsa = count(({ c }) => c.keyType === "dsa");
   const moderate = count(({ a }) => a.severity === "moderate" || a.severity === "high");
   const pq = count(({ a }) => a.severity === "none");
@@ -249,7 +297,7 @@ export function buildTlsReport(f: TlsFacts): TlsReport {
       severity: "moderate",
       title: "Certificates a future quantum computer could forge",
       detail:
-        "These certificates use RSA, ECDSA or EdDSA. A large future quantum computer could forge them and pretend to be this site. Unlike the key exchange, this needs the quantum computer at the time of the attack, so traffic recorded today is not at risk from this part. Public certificate authorities do not issue post-quantum certificates yet, so nearly every website has this finding.",
+        "These certificates use RSA, ECDSA or EdDSA keys. A large future quantum computer could forge them, or work out a certificate authority's private key and sign false certificates, and so pretend to be this site. Unlike the key exchange, this needs the quantum computer at the time of the attack, so traffic recorded today is not at risk from this part. Public certificate authorities do not issue post-quantum certificates yet, so nearly every website has this finding.",
       count: moderate,
     });
   }

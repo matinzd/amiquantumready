@@ -8,23 +8,28 @@ import { join } from "node:path";
 import { parseServerHello } from "../src/lib/ssh/kexinit";
 import type { SshServerResult } from "../src/lib/ssh/server";
 import type { TlsFacts } from "../src/lib/tls/assess";
-import { describeChain } from "../src/lib/tls/cert";
+import { buildChain } from "../src/lib/tls/cert";
 
 const fixtures = join(import.meta.dirname, "..", "test", "fixtures");
 const read = (...parts: string[]) => readFileSync(join(fixtures, ...parts));
 
-// TLS: handshakes.json plus the PEM chain, as checkTls returns them.
-const handshakes: Record<string, Omit<TlsFacts, "certificates">> = JSON.parse(read("tls", "handshakes.json").toString());
+// TLS: handshakes.json plus the PEM chain and the trust store roots, as checkTls returns them.
+const pems = (file: string) => read("tls", file).toString().match(/-----BEGIN CERTIFICATE-----[\s\S]+?-----END CERTIFICATE-----/g)!.map((p) => new X509Certificate(p));
+const roots = pems("roots.pem");
+const handshakes: Record<string, Omit<TlsFacts, "certificates" | "rootFound" | "unused">> = JSON.parse(read("tls", "handshakes.json").toString());
 function tlsFacts(host: string): TlsFacts {
-  const pems = read("tls", `${host}.pem`).toString().match(/-----BEGIN CERTIFICATE-----[\s\S]+?-----END CERTIFICATE-----/g)!;
   // Round-trip through JSON, like the endpoint response.
-  return JSON.parse(JSON.stringify({ ...handshakes[host], certificates: describeChain(pems.map((p) => new X509Certificate(p).raw)) }));
+  return JSON.parse(JSON.stringify({ ...handshakes[host], ...buildChain(pems(`${host}.pem`).map((x) => x.raw), roots) }));
 }
 
 /** X25519MLKEM768 with an ECDSA P-256 chain. */
 export const TLS_CLOUDFLARE = tlsFacts("cloudflare.com");
 /** X25519 with an RSA 2048 chain. */
 export const TLS_AMAZON = tlsFacts("amazon.com");
+/** A root the server sent that is not in the trust store. */
+export const TLS_UNTRUSTED_ROOT = tlsFacts("untrusted-root.badssl.com");
+/** Expired chain whose root is not in the trust store. */
+export const TLS_SHA1_INTERMEDIATE = tlsFacts("sha1-intermediate.badssl.com");
 
 // SSH: the captured KEXINIT packets, mapped like readServer in src/lib/ssh/server.ts.
 const union = (a: string[], b: string[]) => [...new Set([...a, ...b])];

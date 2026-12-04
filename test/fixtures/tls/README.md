@@ -16,9 +16,21 @@ openssl s_client -connect <host>:443 -servername <host> -showcerts </dev/null | 
 | `google.com.pem` | 3 | ECDSA P-256 leaf, same cross-signed GTS Root R4. |
 | `amazon.com.pem` | 3 | RSA 2048 leaf (`*.peg.a2z.com`). |
 | `microsoft.com.pem` | 4 | RSA 2048 leaf, RSA 4096 intermediates. The server also sends the self-signed DigiCert Global Root G2. |
-| `github.com.pem` | 3 | ECDSA P-256 leaf. No self-signed root is sent, but Node.js adds USERTrust ECC from its trust store. |
+| `github.com.pem` | 3 | ECDSA P-256 leaf. The last one is Sectigo Root E46, cross-signed by USERTrust ECC. The trust store holds the self-signed Sectigo Root E46. |
 | `sha1-intermediate.badssl.com.pem` | 2 | Expired. The intermediate is signed with SHA-1. |
 | `self-signed.badssl.com.pem` | 1 | Self-signed RSA 2048 leaf. |
+| `untrusted-root.badssl.com.pem` | 2 | The server sends a self-signed root that is not in the trust store. |
+| `www.accv.es.pem` | 3 | The leaf has no CN. The path ends at ACCVRAIZ1 from the trust store, a root self-signed with SHA-1. |
+
+## Trust store roots (`roots.pem`)
+
+The four roots the paths above end at (GTS Root R4, DigiCert Global Root G2,
+Sectigo Public Server Authentication Root E46, ACCVRAIZ1), copied from
+`tls.getCACertificates("default")` in Node.js 24.22.1. The path tests use
+this file, so they do not depend on the Node.js version. One test checks that
+the running Node.js store still holds these four roots. The paths were
+cross-checked with `openssl verify -show_chain -no_check_time -CAfile
+<the whole Node.js store> -untrusted <sent intermediates> <leaf>`.
 
 ## Generated certificates (`generated-*.pem`)
 
