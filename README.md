@@ -128,7 +128,7 @@ src/
     account-report.ts   GitHub and GitLab (SSH and GPG keys)
     email-report.ts, domain-report.ts, browser-report.ts, tls-report.ts, ssh-server-report.ts
   components/           AccountCheck (page shared by code hosts), SearchForm,
-                        ServiceCard, FaqSection, Notice, Logo
+                        ServiceCard, FaqSection, Notice, Logo, NoScriptNote (shown on check pages without JavaScript)
   pages/check/<id>.astro       One page per available check
   pages/check/[service].astro  "Coming soon" page for every other service
   pages/api/tls.ts, ssh.ts     POST endpoints for the server checks, rendered on demand

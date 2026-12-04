@@ -58,13 +58,13 @@ export const mockTrace = (page: Page, kex = "X25519MLKEM768") =>
 
 /** Every check page, with a URL that renders a report once `mockAll` is in place. */
 export const REPORTS = [
-  "/check/github/?q=octo",
-  "/check/gitlab/?q=fox",
-  "/check/email/?q=alice@example.org",
-  "/check/domain/?q=cloudflare.com",
+  "/check/github/#q=octo",
+  "/check/gitlab/#q=fox",
+  "/check/email/#q=alice@example.org",
+  "/check/domain/#q=cloudflare.com",
   "/check/browser/",
-  "/check/websites/?q=cloudflare.com",
-  "/check/ssh-servers/?q=github.com",
+  "/check/websites/#q=cloudflare.com",
+  "/check/ssh-servers/#q=github.com",
 ];
 
 /** Pages without a report. The 404 page is served for any unknown path. */

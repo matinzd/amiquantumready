@@ -3,6 +3,7 @@
 // in the browser by scripts/account-report.ts.
 import Layout from "../layouts/Layout.astro";
 import SearchForm from "./SearchForm.astro";
+import NoScriptNote from "./NoScriptNote.astro";
 import { SERVICES } from "../data/services";
 import type { Platform } from "../lib/platforms";
 import FaqSection from "./FaqSection.astro";
@@ -47,6 +48,7 @@ const faqs = FAQS[platform.id];
         page's address, so our server does not receive it or the results. {platform.limitNote}
         {scope}
       </p>
+      <NoScriptNote />
     </div>
 
     <div id="state-loading" hidden class="flex items-center justify-center gap-3 py-16 text-slate-600">

@@ -3,6 +3,7 @@ import Layout from "../../layouts/Layout.astro";
 import FaqSection from "../../components/FaqSection.astro";
 import { FAQS, faqJsonLd } from "../../data/guide";
 import SearchForm from "../../components/SearchForm.astro";
+import NoScriptNote from "../../components/NoScriptNote.astro";
 import { SERVICES } from "../../data/services";
 
 const service = SERVICES.find((s) => s.id === "websites")!;
@@ -34,6 +35,7 @@ const service = SERVICES.find((s) => s.id === "websites")!;
         Browsers cannot read these details, so our server makes the connection. It receives only the hostname,
         connects once to port 443, and sends back the result. It stores nothing and does not log the hostname.
       </p>
+      <NoScriptNote />
     </div>
 
     <div id="state-loading" hidden class="flex items-center justify-center gap-3 py-16 text-slate-600">

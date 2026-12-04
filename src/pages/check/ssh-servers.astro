@@ -3,6 +3,7 @@ import Layout from "../../layouts/Layout.astro";
 import FaqSection from "../../components/FaqSection.astro";
 import { FAQS, faqJsonLd } from "../../data/guide";
 import SearchForm from "../../components/SearchForm.astro";
+import NoScriptNote from "../../components/NoScriptNote.astro";
 import { SERVICES } from "../../data/services";
 
 const service = SERVICES.find((s) => s.id === "ssh-servers")!;
@@ -35,9 +36,7 @@ const service = SERVICES.find((s) => s.id === "ssh-servers")!;
         port 22, reads the server's first key exchange message and closes the connection. It stores nothing and does not
         log the hostname. Only public addresses are checked.
       </p>
-      <noscript>
-        <p class="mt-4 text-sm font-medium text-slate-900">This check needs JavaScript to show the report.</p>
-      </noscript>
+      <NoScriptNote />
     </div>
 
     <div id="state-loading" hidden class="flex items-center justify-center gap-3 py-16 text-slate-600">

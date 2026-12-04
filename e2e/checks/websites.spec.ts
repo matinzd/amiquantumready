@@ -8,7 +8,7 @@ const stat = (page: Page, label: string) => report(page).locator(`p:text-is("${l
 
 test("a post-quantum site with an ECDSA chain", async ({ page }) => {
   const requests = await mockEndpoint(page, "/api/tls/", { body: { result: TLS_CLOUDFLARE } });
-  await page.goto("/check/websites/?q=cloudflare.com");
+  await page.goto("/check/websites/#q=cloudflare.com");
 
   await expect(overall(page)).toHaveText("Overall: Moderate");
   await expect(report(page).getByRole("heading", { level: 2, name: "Uses post-quantum key exchange" })).toBeVisible();
@@ -35,7 +35,7 @@ test("a post-quantum site with an ECDSA chain", async ({ page }) => {
 
 test("a classical site with an RSA 2048 chain", async ({ page }) => {
   await mockEndpoint(page, "/api/tls/", { body: { result: TLS_AMAZON } });
-  await page.goto("/check/websites/?q=amazon.com");
+  await page.goto("/check/websites/#q=amazon.com");
 
   await expect(overall(page)).toHaveText("Overall: Moderate");
   await expect(report(page).getByRole("heading", { level: 2, name: "No post-quantum key exchange" })).toBeVisible();
@@ -58,7 +58,7 @@ const errors = [
 for (const [kind, status, text] of errors) {
   test(`shows the ${kind} error without a report`, async ({ page }) => {
     await mockEndpoint(page, "/api/tls/", { status, body: { error: { kind, message: "The server on port 443 did not answer with TLS." } } });
-    await page.goto("/check/websites/?q=example.com");
+    await page.goto("/check/websites/#q=example.com");
     await expect(page.locator("#state-error")).toBeVisible();
     await expect(page.locator("#state-error [data-error-message]")).toContainText(text);
     await expect(report(page)).toBeHidden();
@@ -68,13 +68,13 @@ for (const [kind, status, text] of errors) {
 
 test("a platform error page that is not JSON shows the generic message", async ({ page }) => {
   await mockEndpoint(page, "/api/tls/", (route) => route.fulfill({ status: 504, contentType: "text/html", body: "<h1>504 Gateway Timeout</h1>" }));
-  await page.goto("/check/websites/?q=example.com");
+  await page.goto("/check/websites/#q=example.com");
   await expect(page.locator("#state-error [data-error-message]")).toHaveText("Something went wrong while checking the website. Try again later.");
   await expect(report(page)).toBeEmpty();
 });
 
 test("a lost connection to our server", async ({ page }) => {
   await mockEndpoint(page, "/api/tls/", (route) => route.abort("connectionreset"));
-  await page.goto("/check/websites/?q=example.com");
+  await page.goto("/check/websites/#q=example.com");
   await expect(page.locator("#state-error [data-error-message]")).toHaveText("Could not reach our server. Check your connection and try again.");
 });

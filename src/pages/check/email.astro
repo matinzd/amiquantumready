@@ -3,6 +3,7 @@ import Layout from "../../layouts/Layout.astro";
 import FaqSection from "../../components/FaqSection.astro";
 import { FAQS, faqJsonLd } from "../../data/guide";
 import SearchForm from "../../components/SearchForm.astro";
+import NoScriptNote from "../../components/NoScriptNote.astro";
 import { SERVICES } from "../../data/services";
 
 const service = SERVICES.find((s) => s.id === "email")!;
@@ -35,6 +36,7 @@ const service = SERVICES.find((s) => s.id === "email")!;
         owner verified the address. The address stays after the # in this page's address, so our server does not receive
         it or the results. Other keyservers are not checked.
       </p>
+      <NoScriptNote />
     </div>
 
     <div id="state-loading" hidden class="flex items-center justify-center gap-3 py-16 text-slate-600">

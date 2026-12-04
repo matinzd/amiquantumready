@@ -9,7 +9,7 @@ const algorithm = (page: Page, box: string, name: string) =>
 
 test("a github.com-like server", async ({ page }) => {
   const requests = await mockEndpoint(page, "/api/ssh/", { body: { result: SSH_GITHUB } });
-  await page.goto("/check/ssh-servers/?q=git%40github.com");
+  await page.goto("/check/ssh-servers/#q=git%40github.com");
 
   await expect(overall(page)).toHaveText("Overall: Moderate");
   await expect(report(page).getByRole("heading", { level: 2, name: "Post-quantum key exchange, quantum-vulnerable host keys" })).toBeVisible();
@@ -35,7 +35,7 @@ test("a github.com-like server", async ({ page }) => {
 
 test("an OpenSSH 7.4 server", async ({ page }) => {
   await mockEndpoint(page, "/api/ssh/", { body: { result: SSH_OPENSSH_74 } });
-  await page.goto("/check/ssh-servers/?q=old.example.com");
+  await page.goto("/check/ssh-servers/#q=old.example.com");
 
   await expect(overall(page)).toHaveText("Overall: Moderate");
   await expect(report(page).getByRole("heading", { level: 2, name: "No post-quantum key exchange" })).toBeVisible();
@@ -47,7 +47,7 @@ test("an OpenSSH 7.4 server", async ({ page }) => {
 
 test("a server with only weak host keys", async ({ page }) => {
   await mockEndpoint(page, "/api/ssh/", { body: { result: SSH_WEAK_HOST_KEYS } });
-  await page.goto("/check/ssh-servers/?q=legacy.example.com");
+  await page.goto("/check/ssh-servers/#q=legacy.example.com");
 
   await expect(overall(page)).toHaveText("Overall: High");
   await expect(report(page).getByRole("heading", { level: 2, name: "Only weak algorithms offered for some parts" })).toBeVisible();
@@ -69,7 +69,7 @@ const errors = [
 for (const [kind, status, message, text] of errors) {
   test(`shows the ${kind} error without a report`, async ({ page }) => {
     await mockEndpoint(page, "/api/ssh/", { status, body: { error: { kind, message } } });
-    await page.goto("/check/ssh-servers/?q=ssh.example.com");
+    await page.goto("/check/ssh-servers/#q=ssh.example.com");
     await expect(page.locator("#state-error")).toBeVisible();
     await expect(page.locator("#state-error [data-error-message]")).toContainText(text);
     await expect(report(page)).toBeHidden();
@@ -79,6 +79,6 @@ for (const [kind, status, message, text] of errors) {
 
 test("a platform error page that is not JSON shows the fallback message", async ({ page }) => {
   await mockEndpoint(page, "/api/ssh/", (route) => route.fulfill({ status: 502, contentType: "text/html", body: "<h1>Bad Gateway</h1>" }));
-  await page.goto("/check/ssh-servers/?q=ssh.example.com");
+  await page.goto("/check/ssh-servers/#q=ssh.example.com");
   await expect(page.locator("#state-error [data-error-message]")).toHaveText("Something went wrong while checking the server. Try again later.");
 });

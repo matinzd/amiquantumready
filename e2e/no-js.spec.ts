@@ -3,7 +3,7 @@
 import { PAGES, REPORTS } from "./scenarios";
 import { expect, test } from "./test";
 
-const urls = [...PAGES, ...REPORTS.map((u) => u.split("?")[0])];
+const urls = [...PAGES, ...REPORTS.map((u) => u.split("#")[0])];
 
 for (const url of urls) {
   test(`${url} renders without JavaScript`, async ({ page }) => {
@@ -22,21 +22,23 @@ for (const url of urls) {
   });
 }
 
-test("the check pages without JavaScript show what each check reads", async ({ page }) => {
-  await page.goto("/check/ssh-servers/");
-  await expect(page.locator("#state-idle")).toBeVisible();
-  // getByText skips <noscript> content, so use CSS.
-  const note = page.locator("#state-idle noscript p");
-  await expect(note).toBeVisible();
-  await expect(note).toHaveText("This check needs JavaScript to show the report.");
-  await expect(page.locator("#state-report")).toBeHidden();
-});
+const CHECK_PAGES = REPORTS.map((u) => u.split("#")[0]);
 
-test("the browser check without JavaScript does not show a check that never ends", async ({ page }) => {
-  // Site bug: src/pages/check/browser.astro:23 shows #state-loading ("Checking
-  // your connection…" with a spinner) by default and has no <noscript> note,
-  // so without JavaScript the spinner runs forever. Remove test.fail() once fixed.
-  test.fail();
+for (const url of CHECK_PAGES) {
+  test(`${url} says the check needs JavaScript`, async ({ page }) => {
+    await page.goto(url);
+    // getByText skips <noscript> content, so use CSS.
+    const note = page.locator("main noscript p");
+    await expect(note).toHaveCount(1);
+    await expect(note).toBeVisible();
+    await expect(note).toHaveText("This check needs JavaScript to show the report.");
+    await expect(page.locator("#state-loading")).toBeHidden();
+    await expect(page.locator("#state-report")).toBeHidden();
+  });
+}
+
+test("the browser check does not show a check that never ends", async ({ page }) => {
   await page.goto("/check/browser/");
-  await expect(page.locator("#state-loading")).toBeHidden({ timeout: 1000 });
+  await expect(page.getByText("Checking your connection")).toBeHidden();
+  await expect(page.locator("#state-loading")).toBeHidden();
 });
