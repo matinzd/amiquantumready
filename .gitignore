@@ -25,3 +25,6 @@ pnpm-debug.log*
 
 # local agent worktrees and settings
 .claude/
+
+# Vercel build output
+.vercel/
