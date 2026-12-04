@@ -1,4 +1,4 @@
-// Runs the website TLS check for ?q=<host> through our server function and
+// Runs the website TLS check for #q=<host> through our server function and
 // renders the report.
 
 import { SEVERITY_LABEL, type Severity } from "../lib/assess";
@@ -15,7 +15,7 @@ import {
   type TlsReport,
 } from "../lib/tls/assess";
 import { SITE } from "../config/site";
-import { badge, el, findingCards, recommendationList, section, SEV_STYLE, show, stat } from "./ui";
+import { badge, el, findingCards, onQuery, recommendationList, section, SEV_STYLE, show, stat } from "./ui";
 
 const ERRORS: Partial<Record<NetErrorKind, string>> = {
   invalid: "Enter a hostname such as example.com, without https:// or a port.",
@@ -125,7 +125,13 @@ function render(host: string, f: TlsFacts, r: TlsReport): HTMLElement {
 async function check(host: string): Promise<TlsFacts> {
   let res: Response;
   try {
-    res = await fetch("/api/tls/", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ host }) });
+    res = await fetch("/api/tls/", {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ host }),
+      // The page URL holds no host (it is in the fragment), but send no Referer at all.
+      referrerPolicy: "no-referrer",
+    });
   } catch {
     throw new CheckError("Could not reach our server. Check your connection and try again.");
   }
@@ -136,22 +142,21 @@ async function check(host: string): Promise<TlsFacts> {
   throw new CheckError(GENERIC);
 }
 
-async function run() {
-  const raw = new URLSearchParams(location.search).get("q")?.trim();
-  if (!raw) return;
-  document.querySelector<HTMLInputElement>("#search-input")!.value = raw;
+async function run(raw: string, stale: () => boolean) {
   const host = normalizeHost(raw);
   document.title = `${host ?? raw} · Website check · ${SITE.name}`;
   show("loading");
   try {
     if (!host) throw new CheckError(ERRORS.invalid);
     const facts = await check(host);
+    if (stale()) return;
     document.getElementById("state-report")!.replaceChildren(render(host, facts, buildTlsReport(facts)));
     show("report");
   } catch (e) {
+    if (stale()) return;
     document.querySelector("#state-error [data-error-message]")!.textContent = e instanceof CheckError ? e.message : GENERIC;
     show("error");
   }
 }
 
-run();
+onQuery(run);

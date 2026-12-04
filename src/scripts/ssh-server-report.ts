@@ -1,11 +1,11 @@
-// Runs the SSH server check for ?q=<host> through POST /api/ssh/ and renders the report.
+// Runs the SSH server check for #q=<host> through POST /api/ssh/ and renders the report.
 
 import { SEVERITY_LABEL, type Severity } from "../lib/assess";
 import { normalizeHost, type NetErrorKind } from "../lib/net/host";
 import { buildSshServerReport, rateCipher, rateHostKey, rateKex, rateMac, type Mark, type Rated, type SshServerReport } from "../lib/ssh/rating";
 import type { SshServerResult } from "../lib/ssh/server";
 import { SITE } from "../config/site";
-import { el, findingCards, recommendationList, section, SEV_STYLE, show, stat } from "./ui";
+import { el, findingCards, onQuery, recommendationList, section, SEV_STYLE, show, stat } from "./ui";
 
 const PORT_NOTE = "This check only tries port 22, so a server on another port cannot be checked.";
 
@@ -132,7 +132,13 @@ function render(host: string, r: SshServerResult, report: SshServerReport): HTML
 async function check(host: string): Promise<SshServerResult> {
   let res: Response;
   try {
-    res = await fetch("/api/ssh/", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ host }) });
+    res = await fetch("/api/ssh/", {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ host }),
+      // The page URL holds no host (it is in the fragment), but send no Referer at all.
+      referrerPolicy: "no-referrer",
+    });
   } catch {
     throw new CheckError("Could not reach our server. Check your connection and try again.");
   }
@@ -142,10 +148,7 @@ async function check(host: string): Promise<SshServerResult> {
   throw new CheckError((e && (ERRORS[e.kind] ?? (e.kind === "internal" ? FALLBACK : e.message))) || FALLBACK);
 }
 
-async function run() {
-  const raw = new URLSearchParams(location.search).get("q")?.trim();
-  if (!raw) return;
-  document.querySelector<HTMLInputElement>("#search-input")!.value = raw;
+async function run(raw: string, stale: () => boolean) {
   // People often paste "git@github.com"; the user name is not part of the host.
   const host = normalizeHost(raw.replace(/^[^@\s/]+@/, ""));
   document.title = `${host ?? raw} · SSH server check · ${SITE.name}`;
@@ -153,12 +156,14 @@ async function run() {
   try {
     if (!host) throw new CheckError("Enter a hostname or public IP address such as ssh.example.com, without ssh:// or a port.");
     const result = await check(host);
+    if (stale()) return;
     document.getElementById("state-report")!.replaceChildren(render(host, result, buildSshServerReport(result)));
     show("report");
   } catch (e) {
+    if (stale()) return;
     document.querySelector("#state-error [data-error-message]")!.textContent = e instanceof CheckError ? e.message : FALLBACK;
     show("error");
   }
 }
 
-run();
+onQuery(run);

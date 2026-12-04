@@ -31,8 +31,8 @@ const service = SERVICES.find((s) => s.id === "domain")!;
         {service.checks.map((c) => <li>{c}</li>)}
       </ul>
       <p class="mt-4 text-sm text-slate-500">
-        Your browser looks the domain up through Google Public DNS (dns.google), so Google sees the domain name. Our
-        server never sees or stores the results. This check covers DNSSEC only, not the website's HTTPS certificate.
+        Your browser looks the domain up through Google Public DNS (dns.google), so Google sees the domain name. The
+        domain stays after the # in this page's address, so our server does not receive it or the results. This check covers DNSSEC only, not the website's HTTPS certificate.
       </p>
     </div>
 

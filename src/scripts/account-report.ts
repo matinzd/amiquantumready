@@ -8,7 +8,7 @@ import { scanGitLabUser } from "../lib/gitlab";
 import { PLATFORMS, type Platform } from "../lib/platforms";
 import { ScanError, type AccountScan } from "../lib/scan";
 import { SITE } from "../config/site";
-import { badge, el, findingCards, pgpTable, readCerts, recommendationList, section, SEV_STYLE, show, stat, type PgpCert } from "./ui";
+import { badge, el, findingCards, onQuery, pgpTable, readCerts, recommendationList, section, SEV_STYLE, show, stat, type PgpCert } from "./ui";
 import { assessPgpKey, buildPgpReport, pgpKeyLabel, type PgpReport } from "../lib/openpgp";
 import { fingerprint, parseSshPublicKey, type ParsedKey } from "../lib/ssh/parse";
 
@@ -195,10 +195,8 @@ function renderReport(platform: Platform, scan: AccountScan, rows: KeyRow[], unr
 }
 
 
-async function run() {
-  const q = new URLSearchParams(location.search).get("q")?.trim().replace(/^@/, "");
-  if (!q) return;
-  document.querySelector<HTMLInputElement>("#search-input")!.value = q;
+async function run(raw: string, stale: () => boolean) {
+  const q = raw.replace(/^@/, "");
   const platform = PLATFORMS[document.getElementById("account-check")!.dataset.platform as Platform["id"]];
   const scanner = SCANNERS[platform.id]!;
   document.title = `@${q} · ${platform.name} check · ${SITE.name}`;
@@ -214,13 +212,15 @@ async function run() {
       { inactive: certs.filter((c) => c.inactive).length, unreadable: gpgUnreadable },
     );
     const gpg = { certs, unreadable: gpgUnreadable, report: gpgReport };
+    if (stale()) return;
     document.getElementById("state-report")!.replaceChildren(renderReport(platform, scan, rows, unreadable, report, gpg));
     show("report");
   } catch (e) {
+    if (stale()) return;
     const message = e instanceof ScanError ? e.message : "Something went wrong while reading the keys.";
     document.querySelector("#state-error [data-error-message]")!.textContent = message;
     show("error");
   }
 }
 
-run();
+onQuery(run);

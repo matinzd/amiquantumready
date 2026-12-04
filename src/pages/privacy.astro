@@ -73,8 +73,9 @@ const checks = [
         your IP address, and we only see totals.
       </p>
       <p class="mt-3">
-        Before a page view leaves your browser, our code removes everything after the <code class="font-mono text-sm">?</code>{" "}
-        in the address. That part holds the username or domain you check, so it never reaches Vercel's analytics.
+        Before a page view leaves your browser, our code removes everything after the{" "}
+        <code class="font-mono text-sm">#</code> or <code class="font-mono text-sm">?</code> in the address, so the value
+        you check never reaches Vercel's analytics.
       </p>
     </section>
 
@@ -95,6 +96,21 @@ const checks = [
         </button>
         <p id="analytics-status" role="status" class="text-sm text-slate-600"></p>
       </div>
+    </section>
+
+    <section id="addresses" class="scroll-mt-24">
+      <h2 class="text-xl font-bold tracking-tight text-slate-900">What the page address holds</h2>
+      <p class="mt-3">
+        A check page keeps the username, domain, email address or host you check after the{" "}
+        <code class="font-mono text-sm">#</code> in its address, for example{" "}
+        <code class="font-mono text-sm">/check/domain/#q=example.com</code>. Browsers never send that part to a server,
+        so loading the page does not send the value to Vercel, and it is not in the Referer header of any request.
+      </p>
+      <p class="mt-3">
+        Older links put the value after <code class="font-mono text-sm">?q=</code>. Such a link still works, but your
+        browser sends its full address to Vercel when it loads the page. The page then moves the value after the{" "}
+        <code class="font-mono text-sm">#</code> before the check runs.
+      </p>
     </section>
 
     <section>
