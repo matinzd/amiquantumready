@@ -1,4 +1,5 @@
-// Time-sensitive notices. Update the date and text here when the situation changes.
+// Time-sensitive news. Add new items to the top of NEWS, and update an item's text when the situation changes.
+// Each item must cite a primary source (the organization that made the decision), not news coverage.
 
 export const CIRG = {
   name: "Cryptography Incident Review Group (CIRG)",
@@ -15,15 +16,145 @@ export const CIRG = {
   },
 };
 
-// Summary of CIRG statement 1 (https://cirg.org/statements/1/). Keep it close to the source.
-export const NOTICE = {
-  updated: "2026-12-01",
-  badge: "Expert review",
-  title: "CIRG's first statement: no practical break",
-  body: [
-    "On November 30, 2026, the CIRG published its first statement. It reviews results that Anthropic shared about lattice cryptography, the mathematics behind the post-quantum standards ML-KEM and ML-DSA. The main result is a quantum attack on some structured (module) lattice problems. Applied to the current standards, it needs vastly more computation than the best earlier attacks, which were already far out of reach. CIRG calls its scale “galactic”.",
-    "CIRG recommends continuing the move to post-quantum cryptography, because existing systems can be broken with far fewer quantum resources than this attack needs. It also advises choosing the highest security level each application can support, combining schemes in hybrids, and building systems so that a scheme can be replaced quickly. CIRG expects the attack to be improved, so this is an initial assessment.",
-    "The statement does not report a break of 2048-bit RSA. We still found no published evidence for that claim from social media. Treat it as unverified.",
-  ],
-  source: { label: "Read the full statement", url: CIRG.statement.url },
-};
+export interface NewsItem {
+  /** Slug for /news/<id>/. Do not change it after publishing, because links point to it. */
+  id: string;
+  /** Date of the event (YYYY-MM-DD). */
+  date: string;
+  /** Date we last changed the text, if after `date`. */
+  updated?: string;
+  badge: string;
+  title: string;
+  /** Shorter title for `<title>` and social previews when `title` is long. */
+  seoTitle?: string;
+  /** Concise meta description (~150 chars) for search results and social cards. */
+  description: string;
+  /** Topic keywords for NewsArticle structured data. */
+  keywords?: string[];
+  /** Service IDs from `src/data/services.ts` relevant to this news item. */
+  relatedChecks?: string[];
+  /** The first paragraph is the summary shown on the homepage and news index. */
+  body: string[];
+  /** Optional shell command for readers to check themselves, with text before and after it. */
+  check?: { intro: string; command: string; after: string[] };
+  source: { label: string; url: string };
+}
+
+// Newest first.
+export const NEWS: NewsItem[] = [
+  // Summary of https://blog.google/security/keeping-https-connections-safe-in-chrome/. Keep it close to the source.
+  {
+    id: "chrome-p256-ca-distrust",
+    date: "2026-12-03",
+    badge: "Browser change",
+    title: "Chrome plans to stop trusting P-256 certificate authorities on March 15, 2027",
+    seoTitle: "Chrome to distrust P-256 CAs on March 15, 2027",
+    description:
+      "Chrome intends to stop trusting ECDSA P-256 certificate authority keys on March 15, 2027. Learn what is affected and how to check your chain with OpenSSL.",
+    keywords: [
+      "Chrome",
+      "P-256",
+      "ECDSA",
+      "certificate authority",
+      "HTTPS",
+      "post-quantum cryptography",
+      "Merkle Tree Certificates",
+      "OpenSSL",
+    ],
+    relatedChecks: ["browser", "domain"],
+    body: [
+      "On December 3, 2026, the Chrome Security Team announced that, as of March 15, 2027, Chrome intends to stop trusting certificate authority (CA) keys that use ECDSA P-256. A website whose certificate chains to a P-256 CA will need a new certificate to stay trusted by default in Chrome.",
+      "The rule is about the CA keys in the chain, not your server's own key. Google still strongly recommends that website operators also move their own server keys away from P-256, and use hybrid post-quantum key exchange (X25519MLKEM768). Google does not give a reason for the change. It says that it wants to move the web to post-quantum cryptography faster, “to reflect increased urgency”. The post does not name the Chrome versions or platforms.",
+      "If a CA in your chain uses a P-256 key, ask your CA or hosting provider for a replacement certificate before March 15, 2027. The new certificate must come from a CA that does not use a P-256 key, ideally one that is CNSA 1.0 compliant. Google says it has contacted all CAs with affected keys.",
+      "This change does not make certificates post-quantum. For that, Google says the web needs Merkle Tree Certificates (MTCs). Chrome will support them, and Google is working with CAs to make them available very early in 2027.",
+    ],
+    check: {
+      intro: "To check your site, run this command with OpenSSL 3.0 or later. Replace example.com with your domain.",
+      command:
+        "openssl s_client -connect example.com:443 -servername example.com </dev/null 2>/dev/null | grep -E '^ *[0-9]+ s:|a:PKEY'",
+      after: [
+        "Each line that starts with a number is one certificate. Certificate 0 is your own. Certificates 1 and higher are CAs. If an a:PKEY line under a CA shows prime256v1 (or 256 bit with an EC key), that CA uses P-256.",
+        "The command shows only the certificates your server sends. It usually does not show the root CA, and Chrome can build a different chain. If you are not sure, ask your CA. The openssl on macOS is LibreSSL, which does not show key types; install OpenSSL, for example with Homebrew. Our checks do not test website certificates yet.",
+      ],
+    },
+    source: { label: "Read Google's announcement", url: "https://blog.google/security/keeping-https-connections-safe-in-chrome/" },
+  },
+  // Summary of NSA Cybersecurity Advisory PP-26-4956. Keep it close to the source.
+  {
+    id: "nsa-immediate-actions-pqc",
+    date: "2026-12-01",
+    badge: "Government advisory",
+    title: "NSA publishes immediate actions to push toward post-quantum cryptography",
+    seoTitle: "NSA advisory: immediate actions for PQC (PP-26-4956)",
+    description:
+      "NSA advisory PP-26-4956 outlines immediate steps toward CNSA 2.0 and post-quantum cryptography: inventory keys, move to TLS 1.3 and upgrade PKI.",
+    keywords: [
+      "NSA",
+      "PP-26-4956",
+      "CNSA 2.0",
+      "post-quantum cryptography",
+      "TLS 1.3",
+      "cryptographic inventory",
+      "PKI",
+      "cybersecurity advisory",
+    ],
+    relatedChecks: ["github", "gitlab", "domain", "browser"],
+    body: [
+      "In December 2026, the U.S. National Security Agency (NSA) released Cybersecurity Advisory PP-26-4956, “Immediate Actions to Push Toward Post-Quantum.” Aimed at owners, operators and vendors of National Security Systems, the Defense Industrial Base and critical infrastructure, it urges organizations to accelerate their transition toward the Commercial National Security Algorithm Suite 2.0 (CNSA 2.0).",
+      "The advisory focuses on practical steps that reduce risk while full post-quantum migrations are built out: inventory where public-key cryptography is used across TLS, IPsec, SSH, PKI, code signing and Wi-Fi; flag deprecated or non-CNSA 2.0 algorithms; move TLS services to TLS 1.3 with approved profiles; and stand up quantum-resistant roots of trust and certificate authorities.",
+      "It also calls for updating software and firmware where possible, prioritizing quantum-resistant firmware signatures and hardware roots of trust in new acquisitions, building cryptographic agility into new systems, and isolating or containing legacy equipment that cannot be upgraded.",
+      "Even if you do not run National Security Systems, the first step is the same: inventory the public keys and protocols you already expose. You can use the checks on this site to audit your public GitHub and GitLab SSH and GPG keys, email PGP keys, domain DNSSEC and browser TLS key exchange.",
+    ],
+    source: {
+      label: "Read the NSA Cybersecurity Advisory (PDF)",
+      url: "https://media.defense.gov/2026/Dec/01/2004039413/-1/-1/0/CSA_Immediate_Actions_Push_Toward_PQC.PDF",
+    },
+  },
+  // Summary of CIRG statement 1 (https://cirg.org/statements/1/). Keep it close to the source.
+  {
+    id: "cirg-statement-1",
+    date: "2026-11-30",
+    updated: "2026-12-01",
+    badge: "Expert review",
+    title: "CIRG's first statement: no practical break",
+    seoTitle: "CIRG statement 1: no practical break of lattice PQC",
+    description:
+      "CIRG's initial assessment of Anthropic's lattice cryptography findings: no practical break of ML-KEM or ML-DSA, and no verified break of 2048-bit RSA.",
+    keywords: [
+      "CIRG",
+      "lattice cryptography",
+      "ML-KEM",
+      "ML-DSA",
+      "post-quantum cryptography",
+      "Anthropic",
+      "RSA-2048",
+    ],
+    relatedChecks: ["github", "browser", "email"],
+    body: [
+      "On November 30, 2026, the CIRG published its first statement. It reviews results that Anthropic shared about lattice cryptography, the mathematics behind the post-quantum standards ML-KEM and ML-DSA. The main result is a quantum attack on some structured (module) lattice problems. Applied to the current standards, it needs vastly more computation than the best earlier attacks, which were already far out of reach. CIRG calls its scale “galactic”.",
+      "CIRG recommends continuing the move to post-quantum cryptography, because existing systems can be broken with far fewer quantum resources than this attack needs. It also advises choosing the highest security level each application can support, combining schemes in hybrids, and building systems so that a scheme can be replaced quickly. CIRG expects the attack to be improved, so this is an initial assessment.",
+      "The statement does not report a break of 2048-bit RSA. We still found no published evidence for that claim from social media. Treat it as unverified.",
+    ],
+    source: { label: "Read the full statement", url: CIRG.statement.url },
+  },
+];
+
+export const newsHref = (item: NewsItem): string => `/news/${item.id}/`;
+
+/** Most recent `updated` or `date` across all news items (YYYY-MM-DD). */
+export function latestNewsDate(items: NewsItem[] = NEWS): string {
+  return items.reduce((latest, item) => {
+    const d = item.updated ?? item.date;
+    return d > latest ? d : latest;
+  }, "");
+}
+
+/** Formats a YYYY-MM-DD date as "December 3, 2026". */
+export function formatDate(iso: string): string {
+  return new Date(iso + "T00:00:00Z").toLocaleDateString("en-US", {
+    year: "numeric",
+    month: "long",
+    day: "numeric",
+    timeZone: "UTC",
+  });
+}

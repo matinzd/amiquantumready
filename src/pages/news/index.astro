@@ -1,0 +1,36 @@
+---
+import Layout from "../../layouts/Layout.astro";
+import Breadcrumbs from "../../components/Breadcrumbs.astro";
+import Notice from "../../components/Notice.astro";
+import { CIRG, NEWS } from "../../data/awareness";
+import { breadcrumbJsonLd, graphJsonLd, newsCollectionJsonLd } from "../../lib/seo";
+
+const description =
+  "Verified post-quantum cryptography news: browser certificate changes, expert reviews and what to do, with links to primary sources.";
+const crumbs = [
+  { name: "Home", path: "/" },
+  { name: "Post-quantum news", path: "/news/" },
+];
+const jsonLd = graphJsonLd(newsCollectionJsonLd(NEWS, description), breadcrumbJsonLd(crumbs));
+---
+
+<Layout title="Post-quantum cryptography news" description={description} jsonLd={jsonLd}>
+  <section class="bg-ink pb-14 pt-12 text-white">
+    <div class="mx-auto max-w-3xl px-4 sm:px-6">
+      <Breadcrumbs items={crumbs} />
+      <h1 class="text-3xl font-extrabold tracking-tight sm:text-4xl">Post-quantum cryptography news</h1>
+      <p class="mt-3 text-slate-300">
+        Changes that affect your keys and certificates, newest first. Each item links to its primary source. For
+        verified news on cryptanalysis, follow the{" "}
+        <a href={CIRG.url} class="font-medium text-white underline underline-offset-2" rel="noopener">{CIRG.name}</a>.
+      </p>
+      <p class="mt-4 text-sm text-slate-400">
+        <a href="/rss.xml" class="font-medium text-slate-200 underline underline-offset-2 hover:text-white">Subscribe via RSS</a>
+      </p>
+    </div>
+  </section>
+
+  <div class="mx-auto max-w-3xl space-y-6 px-4 py-12 sm:px-6">
+    {NEWS.map((item) => <Notice item={item} anchor />)}
+  </div>
+</Layout>

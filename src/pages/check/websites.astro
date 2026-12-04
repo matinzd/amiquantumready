@@ -1,21 +1,35 @@
 ---
 import Layout from "../../layouts/Layout.astro";
+import Breadcrumbs from "../../components/Breadcrumbs.astro";
 import FaqSection from "../../components/FaqSection.astro";
 import { FAQS, faqJsonLd } from "../../data/guide";
 import SearchForm from "../../components/SearchForm.astro";
 import NoScriptNote from "../../components/NoScriptNote.astro";
 import { SERVICES } from "../../data/services";
+import { NEWS, newsHref } from "../../data/awareness";
+import { breadcrumbJsonLd, graphJsonLd, webApplicationJsonLd } from "../../lib/seo";
 
 const service = SERVICES.find((s) => s.id === "websites")!;
+// The report links its Chrome P-256 card to this news item.
+const chromeNews = newsHref(NEWS.find((n) => n.id === "chrome-p256-ca-distrust")!);
+const title = "Website TLS quantum check";
+const description =
+  "Free website TLS quantum check: post-quantum key exchange (X25519MLKEM768), TLS version, the certificate chain to its root, and Chrome's P-256 CA change.";
+const crumbs = [
+  { name: "Home", path: "/" },
+  { name: "Website TLS check", path: "/check/websites/" },
+];
+const jsonLd = graphJsonLd(
+  webApplicationJsonLd({ name: title, path: "/check/websites/", description, featureList: service.checks }),
+  faqJsonLd(FAQS.websites),
+  breadcrumbJsonLd(crumbs),
+);
 ---
 
-<Layout
-  title="Website TLS quantum check"
-  description="Free check of a website's HTTPS: whether it uses post-quantum key exchange (X25519MLKEM768), its TLS version, and the keys and signatures in its certificate chain."
-  jsonLd={{ "@context": "https://schema.org", ...faqJsonLd(FAQS.websites) }}
->
+<Layout title={title} description={description} jsonLd={jsonLd}>
   <section class="bg-ink pb-14 pt-12 text-white">
     <div class="stagger mx-auto max-w-6xl px-4 text-center sm:px-6">
+      <Breadcrumbs items={crumbs} align="center" />
       <h1 class="text-3xl font-extrabold tracking-tight sm:text-4xl">Website TLS check</h1>
       <p class="mx-auto mt-3 max-w-2xl text-slate-300">
         Enter a website's hostname. This free check opens one HTTPS connection to it, reads which key exchange and
@@ -49,7 +63,7 @@ const service = SERVICES.find((s) => s.id === "websites")!;
       <p class="mt-2 text-sm text-red-800">No report is shown, because we only report real data.</p>
     </div>
 
-    <div id="state-report" hidden></div>
+    <div id="state-report" hidden data-chrome-news={chromeNews}></div>
   </div>
 
   <div class="mx-auto max-w-5xl px-4 pb-16 sm:px-6"><FaqSection faqs={FAQS.websites} reference /></div>

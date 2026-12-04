@@ -1,21 +1,32 @@
 ---
 import Layout from "../../layouts/Layout.astro";
+import Breadcrumbs from "../../components/Breadcrumbs.astro";
 import FaqSection from "../../components/FaqSection.astro";
 import { FAQS, faqJsonLd } from "../../data/guide";
 import SearchForm from "../../components/SearchForm.astro";
 import NoScriptNote from "../../components/NoScriptNote.astro";
 import { SERVICES } from "../../data/services";
+import { breadcrumbJsonLd, graphJsonLd, webApplicationJsonLd } from "../../lib/seo";
 
 const service = SERVICES.find((s) => s.id === "ssh-servers")!;
+const title = "SSH server post-quantum check";
+const description =
+  "Free SSH server quantum check: post-quantum key exchange (mlkem768x25519-sha256), the host key algorithms it offers, and legacy algorithms it still allows.";
+const crumbs = [
+  { name: "Home", path: "/" },
+  { name: "SSH server check", path: "/check/ssh-servers/" },
+];
+const jsonLd = graphJsonLd(
+  webApplicationJsonLd({ name: title, path: "/check/ssh-servers/", description, featureList: service.checks }),
+  faqJsonLd(FAQS["ssh-servers"]),
+  breadcrumbJsonLd(crumbs),
+);
 ---
 
-<Layout
-  title="SSH server post-quantum check"
-  description="Free check of an SSH server: does it offer post-quantum key exchange such as mlkem768x25519-sha256, which host key algorithms it offers, and which legacy algorithms it still allows."
-  jsonLd={{ "@context": "https://schema.org", ...faqJsonLd(FAQS["ssh-servers"]) }}
->
+<Layout title={title} description={description} jsonLd={jsonLd}>
   <section class="bg-ink pb-14 pt-12 text-white">
     <div class="stagger mx-auto max-w-6xl px-4 text-center sm:px-6">
+      <Breadcrumbs items={crumbs} align="center" />
       <h1 class="text-3xl font-extrabold tracking-tight sm:text-4xl">SSH server check</h1>
       <p class="mx-auto mt-3 max-w-2xl text-slate-300">
         Enter a hostname. This free check connects to the SSH server on port 22, reads which key exchange, host key,

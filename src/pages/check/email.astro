@@ -1,21 +1,32 @@
 ---
 import Layout from "../../layouts/Layout.astro";
+import Breadcrumbs from "../../components/Breadcrumbs.astro";
 import FaqSection from "../../components/FaqSection.astro";
 import { FAQS, faqJsonLd } from "../../data/guide";
 import SearchForm from "../../components/SearchForm.astro";
 import NoScriptNote from "../../components/NoScriptNote.astro";
 import { SERVICES } from "../../data/services";
+import { breadcrumbJsonLd, graphJsonLd, webApplicationJsonLd } from "../../lib/seo";
 
 const service = SERVICES.find((s) => s.id === "email")!;
+const title = "Email PGP key quantum check";
+const description =
+  "Free email PGP key quantum check: inspect primary and subkey algorithms and sizes on keys.openpgp.org to see if encrypted messages face quantum risk.";
+const crumbs = [
+  { name: "Home", path: "/" },
+  { name: "Email PGP check", path: "/check/email/" },
+];
+const jsonLd = graphJsonLd(
+  webApplicationJsonLd({ name: title, path: "/check/email/", description, featureList: service.checks }),
+  faqJsonLd(FAQS.email),
+  breadcrumbJsonLd(crumbs),
+);
 ---
 
-<Layout
-  title="Email PGP key quantum check"
-  description="Free check of the PGP key published for an email address: algorithms, key sizes and subkeys, and whether messages encrypted to it could be decrypted later by a quantum computer."
-  jsonLd={{ "@context": "https://schema.org", ...faqJsonLd(FAQS.email) }}
->
+<Layout title={title} description={description} jsonLd={jsonLd}>
   <section class="bg-ink pb-14 pt-12 text-white">
     <div class="stagger mx-auto max-w-6xl px-4 text-center sm:px-6">
+      <Breadcrumbs items={crumbs} align="center" />
       <h1 class="text-3xl font-extrabold tracking-tight sm:text-4xl">Email PGP key check</h1>
       <p class="mx-auto mt-3 max-w-2xl text-slate-300">
         Enter an email address. This free check looks up its PGP key on keys.openpgp.org, identifies the algorithm of

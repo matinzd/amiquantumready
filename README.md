@@ -100,7 +100,7 @@ Setup, the Vercel Firewall rate limit (20 requests per minute per IP on `/api/`)
 src/
   config/site.ts        Name, tagline, description, domain
   data/services.ts      Service registry (cards, search picker, placeholder pages)
-  data/awareness.ts     Dated notice and CIRG info. Update these here.
+  data/awareness.ts     Dated news items and CIRG info. Update these here.
   data/guide.ts         Questions and answers, algorithm table. Source for the visible text and the FAQPage JSON-LD.
   data/logos.ts         GitHub and GitLab marks
   lib/                  Pure logic: no DOM, unit tested
@@ -125,15 +125,21 @@ src/
     ssh/kexinit.ts      SSH identification line and KEXINIT packet parser
     ssh/server.ts       Server only: SSH server check (reads KEXINIT on port 22, then closes)
     ssh/rating.ts       SSH server algorithm ratings, findings and recommendations (also safe in the browser)
+    seo.ts              Schema.org JSON-LD graph builders, RSS 2.0 XML and llms.txt
   scripts/              Browser code that runs a check and renders its report
     ui.ts               Shared report building blocks
     account-report.ts   GitHub and GitLab (SSH and GPG keys)
     email-report.ts, domain-report.ts, browser-report.ts, tls-report.ts, ssh-server-report.ts
-  components/           AccountCheck (page shared by code hosts), SearchForm,
-                        ServiceCard, FaqSection, Notice, Logo, NoScriptNote (shown on check pages without JavaScript)
+  components/           AccountCheck (page shared by code hosts), Breadcrumbs,
+                        SearchForm, ServiceCard, FaqSection, Notice, Logo,
+                        NoScriptNote (shown on check pages without JavaScript)
   pages/check/<id>.astro       One page per available check
   pages/check/[service].astro  "Coming soon" page for every other service
   pages/api/tls.ts, ssh.ts     POST endpoints for the server checks, rendered on demand
+  pages/news/index.astro       Post-quantum news index (items from data/awareness.ts). The newest one shows on the homepage.
+  pages/news/[id].astro        Individual post-quantum news article pages (with NewsArticle JSON-LD)
+  pages/rss.xml.ts             Static RSS 2.0 feed for post-quantum news
+  pages/llms.txt.ts            Static llms.txt directory generated from site data
   pages/privacy.astro          Privacy policy. Update it when the site sends data anywhere new.
   layouts/Layout.astro         Shared layout, SEO tags, header menu, Vercel Web Analytics and its URL filter
 test/                   Vitest tests. Fixtures come from real tools (ssh-keygen,

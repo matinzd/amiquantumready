@@ -107,6 +107,7 @@ test("shows that Chrome plans to distrust a chain with a P-256 CA key (cloudflar
   await expect(card).toContainText("Action needed by March 15, 2027");
   await expect(card).toContainText("based on the chain our check saw");
   await expect(card).toContainText("P-384, or RSA of at least 3072 bits");
+  await expect(card.getByRole("link", { name: "Read more about the Chrome change" })).toHaveAttribute("href", "/news/chrome-p256-ca-distrust/");
   // Only the WE1 intermediate is tagged: the root is P-384 and the leaf key does not count.
   const items = chain(page);
   await expect(items.nth(1)).toContainText("P-256 CA key: Chrome distrust from March 15, 2027");

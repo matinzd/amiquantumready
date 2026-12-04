@@ -5,32 +5,23 @@ import ServiceCard from "../components/ServiceCard.astro";
 import Notice from "../components/Notice.astro";
 import { SITE } from "../config/site";
 import { SERVICES } from "../data/services";
-import { CIRG } from "../data/awareness";
+import { CIRG, NEWS } from "../data/awareness";
 import FaqSection from "../components/FaqSection.astro";
 import { ALGORITHM_ROWS, FAQS, faqJsonLd, NIST_STANDARDS } from "../data/guide";
+import { graphJsonLd, webApplicationJsonLd } from "../lib/seo";
 
 const maintainer = SITE.repo.split("/").slice(0, -1).join("/");
 
-const jsonLd = {
-  "@context": "https://schema.org",
-  "@graph": [
-    { "@type": "WebSite", "@id": `${SITE.url}/#website`, name: SITE.name, url: `${SITE.url}/`, description: SITE.description, inLanguage: "en", sameAs: [SITE.repo] },
-    {
-      "@type": "WebApplication",
-      name: SITE.name,
-      url: `${SITE.url}/`,
-      description: SITE.description,
-      applicationCategory: "SecurityApplication",
-      operatingSystem: "Any (web browser)",
-      isAccessibleForFree: true,
-      sameAs: [SITE.repo],
-      offers: { "@type": "Offer", price: "0", priceCurrency: "USD" },
-      // The same text as the service cards on this page.
-      featureList: SERVICES.filter((s) => s.status === "available").map((s) => s.description),
-    },
-    faqJsonLd(FAQS.home),
-  ],
-};
+const jsonLd = graphJsonLd(
+  webApplicationJsonLd({
+    name: SITE.name,
+    path: "/",
+    description: SITE.description,
+    // The same text as the service cards on this page.
+    featureList: SERVICES.filter((s) => s.status === "available").map((s) => s.description),
+  }),
+  faqJsonLd(FAQS.home),
+);
 
 const severities = [
   { label: "High", color: "bg-sev-high", text: "Weak or deprecated today. Act now." },
@@ -61,7 +52,10 @@ const severities = [
   </section>
 
   <div class="mx-auto -mt-8 max-w-4xl px-4 sm:px-6">
-    <Notice />
+    <Notice item={NEWS[0]} />
+    <p class="mt-3 text-right text-sm">
+      <a href="/news/" class="font-medium text-slate-700 underline underline-offset-2 hover:text-slate-900">All post-quantum news →</a>
+    </p>
   </div>
 
   <section id="services" class="mx-auto max-w-6xl scroll-mt-24 px-4 py-16 sm:px-6">

@@ -32,7 +32,7 @@ test.describe("menu", () => {
     await button(page).tap();
     await expect(menu(page)).toBeVisible();
     await expect(button(page)).toHaveAttribute("aria-expanded", "true");
-    await expect(menu(page).locator("a:visible")).toHaveText(["Services", "Why it matters", "Stay informed", "Source code on GitHub"]);
+    await expect(menu(page).locator("a:visible")).toHaveText(["Services", "Why it matters", "News", "Stay informed", "Source code on GitHub"]);
     await button(page).tap();
     await expect(menu(page)).toBeHidden();
     await expect(button(page)).toHaveAttribute("aria-expanded", "false");

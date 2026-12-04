@@ -72,6 +72,15 @@ const decor = (node: HTMLElement) => (node.setAttribute("aria-hidden", "true"), 
 const fact = (term: string, ...value: (Node | string | false)[]) =>
   el("div", "contents", el("dt", "text-slate-500", term), el("dd", "min-w-0 break-words text-slate-800", ...value));
 
+/** "Read more" link to the news item about the change. The page sets its URL with newsHref. */
+function newsLink(): HTMLElement | false {
+  const href = document.getElementById("state-report")?.dataset.chromeNews;
+  if (!href) return false;
+  const a = el("a", "mt-3 inline-block text-sm font-semibold text-slate-900 underline underline-offset-2", "Read more about the Chrome change");
+  a.setAttribute("href", href);
+  return a;
+}
+
 /** Warning style for the Chrome P-256 deadline. It is not a quantum severity, so it does not use those colors. */
 const WARN = "bg-orange-100 text-orange-950 ring-1 ring-inset ring-orange-300";
 
@@ -214,6 +223,7 @@ function render(host: string, f: TlsFacts, r: TlsReport): HTMLElement {
         ),
         el("p", "mt-2 text-sm leading-relaxed text-slate-700", chrome.detail),
         el("p", "mt-2 text-sm leading-relaxed font-medium text-slate-900", chrome.recommendation),
+        newsLink(),
       ),
     );
 

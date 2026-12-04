@@ -15,7 +15,7 @@ for (const url of urls) {
     // The menu button cannot work, so it is hidden and the <noscript> links show instead.
     await expect(page.locator("#menu-button")).toBeHidden();
     await expect(page.locator("#mobile-menu")).toBeHidden();
-    await expect(page.locator("header a:visible")).toHaveText([/Am I Quantum Ready/, "Services", "Why it matters", "Stay informed", "GitHub"]);
+    await expect(page.locator("header a:visible")).toHaveText([/Am I Quantum Ready/, "Services", "Why it matters", "News", "Stay informed", "GitHub"]);
 
     const { width, viewport } = await page.evaluate(() => ({ width: document.documentElement.scrollWidth, viewport: document.documentElement.clientWidth }));
     expect(width).toBeLessThanOrEqual(viewport);
