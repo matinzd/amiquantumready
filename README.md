@@ -2,7 +2,7 @@
 
 Check if your digital footprint is ready for quantum computers.
 
-The site reads public data about your online accounts, identifies the cryptographic algorithms in use, and tells you which ones a future quantum computer could break. Working checks: **GitHub** and **GitLab.com** (public SSH and GPG keys of any user), **email** (the PGP key published on keys.openpgp.org), **domains** (DNSSEC signing algorithms, via Google Public DNS), **SSH servers** (key exchange, host key, cipher and MAC algorithms a server offers on port 22, read by our server function), and **your browser** (whether its HTTPS connections use post-quantum key exchange, via Cloudflare Research's public test endpoint).
+The site reads public data about your online accounts, identifies the cryptographic algorithms in use, and tells you which ones a future quantum computer could break. Working checks: **GitHub** and **GitLab.com** (public SSH and GPG keys of any user), **email** (the PGP key published on keys.openpgp.org), **domains** (DNSSEC signing algorithms, via Google Public DNS), **websites** (TLS key exchange and certificate chain, from one connection by our server function), **SSH servers** (key exchange, host key, cipher and MAC algorithms a server offers on port 22, read by our server function), and **your browser** (whether its HTTPS connections use post-quantum key exchange, via Cloudflare Research's public test endpoint).
 
 Live site: https://amiquantumready.org
 
@@ -17,12 +17,12 @@ Live site: https://amiquantumready.org
 
 | Rating | Meaning | Examples |
 | --- | --- | --- |
-| High | Weak or deprecated today | DSA and Elgamal, RSA below 2048 bits (no longer approved by NIST for new signatures), DNSSEC algorithms that IANA says must not be used for signing, an SSH server list (key exchange, host key, cipher or MAC) that offers only weak algorithms (see below) |
-| Moderate | Not broken today; a large future quantum computer could break it | RSA 2048+, ECDSA, EdDSA (including security keys), ECDH, classical TLS key exchange, an SSH server with only classical key exchange, classical SSH host key algorithms |
-| Informational | Context, no action needed now | Unknown key types or algorithm names, expired or revoked keys, the older Kyber draft in TLS, legacy SSH algorithms offered next to current ones |
-| No findings | Nothing to rate, or post-quantum | Account has no public keys, PGP keys that are all post-quantum, ML-KEM key exchange in the browser, post-quantum hybrid key exchange on an SSH server |
+| High | Weak or deprecated today | DSA and Elgamal, RSA below 2048 bits (no longer approved by NIST for new signatures), DNSSEC algorithms that IANA says must not be used for signing, certificates signed with SHA-1 or MD5 (NIST SP 800-131A), an SSH server list (key exchange, host key, cipher or MAC) that offers only weak algorithms (see below) |
+| Moderate | Not broken today; a large future quantum computer could break it | RSA 2048+, ECDSA, EdDSA (including security keys), ECDH, classical TLS key exchange (browser and websites), RSA, ECDSA and EdDSA website certificates, an SSH server with only classical key exchange, classical SSH host key algorithms |
+| Informational | Context, no action needed now | Unknown key types or algorithm names, expired or revoked keys, the older Kyber draft in TLS, a website on TLS 1.2, a website certificate that does not validate, legacy SSH algorithms offered next to current ones |
+| No findings | Nothing to rate, or post-quantum | Account has no public keys, PGP keys that are all post-quantum, ML-KEM key exchange in the browser or on a website, post-quantum hybrid key exchange on an SSH server |
 
-An account, domain or email address is rated by its weakest key. An SSH server is rated by its worst finding.
+An account, domain, email address or website is rated by its weakest key or setting. An SSH server is rated by its worst finding.
 
 SSH server ratings (`src/lib/ssh/rating.ts`, sources checked 2026-12-04). The client picks one algorithm from each list the server offers, and current clients never pick a legacy one when a better one is offered. So the report rates what a current client gets:
 
@@ -81,7 +81,7 @@ curl -X POST -H 'Content-Type: application/json' -d '{"host":"example.com"}' htt
 The website (`/api/tls/`) and SSH server (`/api/ssh/`) checks connect from our server to a host the visitor names. So that nobody can use them to reach private networks, `src/lib/net/` does this for each request:
 
 - Accepts only a bare hostname or a public IP address: no scheme, port, path or user info. IPv4 shorthand such as `0x7f.1` is turned into its dotted form before the check.
-- Resolves A and AAAA records and refuses the host if any address is private, loopback, link-local, CGNAT, multicast, reserved, documentation, benchmarking or cloud metadata. IPv4 ranges come from the IANA special-purpose registry. IPv6 allows only global unicast (`2000::/3`) and blocks the special ranges in it, including 6to4, Teredo and NAT64.
+- Resolves A and AAAA records and refuses the host if any address is private, loopback, link-local, CGNAT, multicast, reserved, documentation, benchmarking or cloud metadata. IPv4 ranges come from the IANA special-purpose registry. IPv6 allows only global unicast (`2000::/3`) and blocks the special ranges in it, including 6to4 and Teredo. For NAT64 (`64:ff9b::/96`), the embedded IPv4 address is checked.
 - Connects to the vetted address, not the name again, so a second DNS answer cannot change the target. The ports are fixed: 443 for TLS and 22 for SSH.
 - Stops after 8 seconds in total and after 64 KiB read.
 - Takes the hostname only in a POST body, never logs it, and never puts it in error messages.
@@ -111,14 +111,16 @@ src/
     net/guard.ts        Server only: public-address check and DNS resolution (SSRF guard)
     net/connect.ts      Server only: TLS and TCP connections to a vetted address, deadline, byte cap
     net/handler.ts      Server only: request handling shared by the endpoints
-    tls/check.ts        Server only: website TLS check
+    tls/assess.ts       TLS facts shape and website ratings (also safe in the browser)
+    tls/cert.ts         Server only: certificate chain to plain JSON
+    tls/check.ts        Server only: website TLS check (one connection)
     ssh/kexinit.ts      SSH identification line and KEXINIT packet parser
     ssh/server.ts       Server only: SSH server check (reads KEXINIT on port 22, then closes)
-    ssh/rating.ts       SSH server algorithm ratings, findings and recommendations
+    ssh/rating.ts       SSH server algorithm ratings, findings and recommendations (also safe in the browser)
   scripts/              Browser code that runs a check and renders its report
     ui.ts               Shared report building blocks
     account-report.ts   GitHub and GitLab (SSH and GPG keys)
-    email-report.ts, domain-report.ts, browser-report.ts, ssh-server-report.ts
+    email-report.ts, domain-report.ts, browser-report.ts, tls-report.ts, ssh-server-report.ts
   components/           AccountCheck (page shared by code hosts), SearchForm,
                         ServiceCard, FaqSection, Notice, Logo
   pages/check/<id>.astro       One page per available check
@@ -127,7 +129,7 @@ src/
   pages/privacy.astro          Privacy policy. Update it when the site sends data anywhere new.
   layouts/Layout.astro         Shared layout, SEO tags, header menu, Vercel Web Analytics and its URL filter
 test/                   Vitest tests. Fixtures come from real tools (ssh-keygen,
-                        GnuPG 2.5), real DNS answers and real SSH KEXINIT packets.
+                        GnuPG 2.5), real DNS answers, real TLS chains and real SSH KEXINIT packets.
 scripts/indexnow.mjs    Sends the sitemap URLs to IndexNow
 scripts/preview.mjs     Serves the static build locally
 design/                 Source for public/og-image.png (the link preview image)

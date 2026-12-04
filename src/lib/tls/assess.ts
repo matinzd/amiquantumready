@@ -1,0 +1,258 @@
+// Rates the facts from one TLS connection to a website. Pure functions, no I/O
+// and no Node.js imports, so the browser can build the report from the JSON.
+//
+// Sources for High ratings:
+//   RFC 8996 deprecates TLS 1.0 and 1.1 (Node.js does not connect with them).
+//   NIST SP 800-131A: RSA below 2048 bits, SHA-1 and MD5 signatures, and DSA
+//   are not approved for new signatures (DSA also: FIPS 186-5).
+
+import type { Finding, Severity } from "../assess";
+
+/** One certificate from the chain the server sent, as plain JSON. */
+export interface CertInfo {
+  /** Common name, or the first DNS name for a certificate without one. */
+  subject: string;
+  issuer: string;
+  /** Node.js key type: "rsa", "rsa-pss", "ec", "ed25519", "ml-dsa-65", ... or "unknown". */
+  keyType: string;
+  /** RSA modulus size; null for other key types. */
+  keyBits: number | null;
+  /** NIST name (P-256) when known, else the OpenSSL name; null when not an EC key. */
+  curve: string | null;
+  signatureOid: string;
+  /** OpenSSL's name for the signature algorithm, when it knows one. */
+  signature: string | null;
+  /** ISO 8601. */
+  validFrom: string;
+  validTo: string;
+}
+
+export interface TlsFacts {
+  /** "TLSv1.3" or "TLSv1.2". */
+  protocol: string;
+  /** IANA cipher suite name, e.g. TLS_AES_256_GCM_SHA384. */
+  cipher: string;
+  /** Key exchange group, e.g. X25519MLKEM768 or X25519; null when Node.js did not report one. */
+  group: string | null;
+  /** "TLSGroup", "ECDH" or "DH"; null when unknown. */
+  groupType: string | null;
+  /** Key size Node.js reports for ECDH and DH (for DH, the only way to tell its strength); null otherwise. */
+  groupBits: number | null;
+  /** The chain validated against Node.js's built-in root certificates and matches the hostname. */
+  authorized: boolean;
+  /** Node.js error code when `authorized` is false. */
+  authorizationError: string | null;
+  /** Leaf first. A self-signed root at the end of the chain is left out. */
+  certificates: CertInfo[];
+}
+
+const CURVES: Record<string, string> = { prime256v1: "P-256", secp384r1: "P-384", secp521r1: "P-521" };
+export const curveName = (c: string) => CURVES[c] ?? c;
+
+type Hash = "SHA-1" | "MD5";
+export const SIGNATURES: Record<string, { label: string; weak?: Hash; pq?: true }> = {
+  "1.2.840.113549.1.1.4": { label: "RSA with MD5", weak: "MD5" },
+  "1.2.840.113549.1.1.5": { label: "RSA with SHA-1", weak: "SHA-1" },
+  "1.2.840.113549.1.1.10": { label: "RSA-PSS" },
+  "1.2.840.113549.1.1.11": { label: "RSA with SHA-256" },
+  "1.2.840.113549.1.1.12": { label: "RSA with SHA-384" },
+  "1.2.840.113549.1.1.13": { label: "RSA with SHA-512" },
+  "1.2.840.113549.1.1.14": { label: "RSA with SHA-224" },
+  "1.2.840.10040.4.3": { label: "DSA with SHA-1", weak: "SHA-1" },
+  "1.2.840.10045.4.1": { label: "ECDSA with SHA-1", weak: "SHA-1" },
+  "1.2.840.10045.4.3.2": { label: "ECDSA with SHA-256" },
+  "1.2.840.10045.4.3.3": { label: "ECDSA with SHA-384" },
+  "1.2.840.10045.4.3.4": { label: "ECDSA with SHA-512" },
+  "1.3.101.112": { label: "Ed25519" },
+  "1.3.101.113": { label: "Ed448" },
+  "2.16.840.1.101.3.4.3.17": { label: "ML-DSA-44", pq: true },
+  "2.16.840.1.101.3.4.3.18": { label: "ML-DSA-65", pq: true },
+  "2.16.840.1.101.3.4.3.19": { label: "ML-DSA-87", pq: true },
+};
+
+export const signatureLabel = (c: CertInfo) => SIGNATURES[c.signatureOid]?.label ?? c.signature ?? c.signatureOid;
+
+const CLASSICAL_KEYS = new Set(["rsa", "rsa-pss", "ec", "ed25519", "ed448", "dsa"]);
+const isPqKey = (t: string) => /^(ml|slh)-dsa-/.test(t);
+const isRsa = (c: CertInfo) => c.keyType === "rsa" || c.keyType === "rsa-pss";
+
+export function keyLabel(c: CertInfo): string {
+  if (isRsa(c)) return `${c.keyType === "rsa" ? "RSA" : "RSA-PSS"} ${c.keyBits}-bit`;
+  if (c.keyType === "ec") return `ECDSA ${c.curve ?? ""}`.trim();
+  if (c.keyType === "ed25519") return "Ed25519";
+  if (c.keyType === "ed448") return "Ed448";
+  if (c.keyType === "dsa") return "DSA";
+  if (isPqKey(c.keyType)) return c.keyType.toUpperCase();
+  return "Unknown key type";
+}
+
+const SEVERITY_ORDER: Severity[] = ["high", "moderate", "info", "none"];
+const worst = (a: Severity, b: Severity) => (SEVERITY_ORDER.indexOf(a) <= SEVERITY_ORDER.indexOf(b) ? a : b);
+
+/** Rates one certificate by its own key and by the signature its issuer made on it. */
+export function assessCert(c: CertInfo): { severity: Severity; summary: string } {
+  const sig = SIGNATURES[c.signatureOid];
+  if (isRsa(c) && (c.keyBits ?? 0) < 2048)
+    return { severity: "high", summary: "RSA below 2048 bits is deprecated: NIST no longer approves it for new signatures." };
+  if (sig?.weak) return { severity: "high", summary: `Signed with ${sig.weak}, which NIST no longer approves for signatures.` };
+  if (c.keyType === "dsa") return { severity: "high", summary: "DSA is deprecated: NIST no longer approves it for new signatures." };
+  const keyPq = isPqKey(c.keyType);
+  if ((!keyPq && !CLASSICAL_KEYS.has(c.keyType)) || !sig)
+    return { severity: "info", summary: "We do not recognize this key type or signature algorithm, so we could not assess it." };
+  if (keyPq && sig.pq) return { severity: "none", summary: "Post-quantum key and signature." };
+  return { severity: "moderate", summary: "Not broken today. A large future quantum computer could forge this certificate." };
+}
+
+export type KeyExchange = "pq" | "classical" | "unknown";
+
+export function keyExchangeKind(f: TlsFacts): KeyExchange {
+  if (f.group && /mlkem/i.test(f.group)) return "pq";
+  if (f.groupType === "ECDH" || f.groupType === "DH") return "classical";
+  // TLS 1.2 RSA key transport: no ephemeral key at all, and no forward secrecy.
+  if (!f.group && f.cipher.startsWith("TLS_RSA_")) return "classical";
+  return "unknown";
+}
+
+/** Readable name for the key exchange, e.g. X25519MLKEM768, X25519, P-256. */
+export function keyExchangeLabel(f: TlsFacts): string {
+  if (f.group) return curveName(f.group);
+  if (f.groupType === "DH") return f.groupBits ? `DHE ${f.groupBits}-bit` : "DHE";
+  return f.cipher.startsWith("TLS_RSA_") ? "RSA key transport" : "Unknown";
+}
+
+export const protocolLabel = (p: string) => p.replace(/^TLSv/, "TLS ");
+
+const TRUST_REASONS: Record<string, string> = {
+  CERT_HAS_EXPIRED: "A certificate in the chain has expired.",
+  CERT_NOT_YET_VALID: "A certificate in the chain is not valid yet.",
+  DEPTH_ZERO_SELF_SIGNED_CERT: "The certificate is self-signed.",
+  SELF_SIGNED_CERT_IN_CHAIN: "The chain ends in a root certificate that is not on the list of trusted roots.",
+  UNABLE_TO_GET_ISSUER_CERT_LOCALLY: "The chain does not lead to a trusted root certificate. The server may not send its intermediate certificates.",
+  UNABLE_TO_VERIFY_LEAF_SIGNATURE: "The chain does not lead to a trusted root certificate. The server may not send its intermediate certificates.",
+  ERR_TLS_CERT_ALTNAME_INVALID: "The certificate is not valid for this hostname.",
+};
+
+export interface TlsReport {
+  overall: Severity;
+  keyExchange: KeyExchange;
+  findings: Finding[];
+  recommendations: string[];
+}
+
+export function buildTlsReport(f: TlsFacts): TlsReport {
+  const findings: Finding[] = [];
+  const recommendations: string[] = [];
+  const kind = keyExchangeKind(f);
+  const kex = `\`${keyExchangeLabel(f)}\``;
+  const tls12 = f.protocol === "TLSv1.2";
+
+  if (kind === "pq") {
+    findings.push({
+      severity: "none",
+      title: "Post-quantum key exchange",
+      detail: `The server chose ${kex}, which combines a classic method with ML-KEM, a post-quantum standard (NIST FIPS 203). Traffic recorded today from connections like this should stay private even if a large quantum computer is built later.`,
+      count: 0,
+    });
+  } else if (kind === "classical") {
+    const noFs = keyExchangeLabel(f) === "RSA key transport" ? " This method also has no forward secrecy: anyone who gets the server's private key later can decrypt recorded traffic, even without a quantum computer." : "";
+    findings.push({
+      severity: "moderate",
+      title: "No post-quantum key exchange",
+      detail: `Our check offered the post-quantum ${"`X25519MLKEM768`"}, but the server chose ${kex}, a classic method. Someone who records this traffic today could decrypt it later with a large quantum computer ("harvest now, decrypt later"). Nothing is broken today.${noFs}`,
+      count: 0,
+    });
+  } else {
+    findings.push({
+      severity: "info",
+      title: "Key exchange not known",
+      detail: "We could not find out which key exchange the server chose, so we did not rate it.",
+      count: 0,
+    });
+  }
+
+  if (tls12) {
+    findings.push({
+      severity: "info",
+      title: "TLS 1.3 not used",
+      detail: "The server chose TLS 1.2. Post-quantum hybrid key exchange needs TLS 1.3, so this connection cannot use it. TLS 1.2 is not broken.",
+      count: 0,
+    });
+    recommendations.push("Enable TLS 1.3 on the server. Post-quantum key exchange needs it.");
+  }
+  if (kind !== "pq" && kind !== "unknown") {
+    recommendations.push(
+      "Enable `X25519MLKEM768` on the server or CDN. Many CDNs already support it. Servers built with OpenSSL 3.5 or later offer it by default, unless their configuration limits the key exchange groups.",
+    );
+  }
+
+  if (!f.authorized) {
+    const reason = TRUST_REASONS[f.authorizationError ?? ""] ?? `The check reported \`${f.authorizationError ?? "unknown error"}\`.`;
+    findings.push({
+      severity: "info",
+      title: "Certificate not trusted",
+      detail: `${reason} Browsers may show a warning for this site. This is not a quantum issue, but visitors cannot know they reached the real site.`,
+      count: 0,
+    });
+    recommendations.push("Fix the certificate problem so that browsers trust the site.");
+  }
+
+  const certs = f.certificates.map((c) => ({ c, a: assessCert(c) }));
+  const count = (pred: (x: (typeof certs)[number]) => boolean) => certs.filter(pred).length;
+  const shortRsa = count(({ c }) => isRsa(c) && (c.keyBits ?? 0) < 2048);
+  const weakSig = count(({ c }) => !!SIGNATURES[c.signatureOid]?.weak);
+  const dsa = count(({ c }) => c.keyType === "dsa");
+  const moderate = count(({ a }) => a.severity === "moderate" || a.severity === "high");
+  const pq = count(({ a }) => a.severity === "none");
+  const unknown = count(({ a }) => a.severity === "info");
+
+  if (shortRsa > 0) {
+    findings.push({
+      severity: "high",
+      title: "RSA keys below 2048 bits",
+      detail: "NIST no longer approves RSA keys below 2048 bits for new signatures (SP 800-131A). Browsers reject them.",
+      count: shortRsa,
+    });
+  }
+  if (weakSig > 0) {
+    findings.push({
+      severity: "high",
+      title: "Certificates signed with SHA-1 or MD5",
+      detail: `${weakSig === 1 ? "One certificate in the chain is" : `${weakSig} certificates in the chain are`} signed with SHA-1 or MD5. NIST no longer approves them for signatures (SP 800-131A), and attackers can create collisions for both today. Browsers reject such certificates.`,
+      count: 0,
+    });
+  }
+  if (dsa > 0) {
+    findings.push({
+      severity: "high",
+      title: "DSA keys",
+      detail: "NIST no longer approves DSA for new signatures (FIPS 186-5).",
+      count: dsa,
+    });
+  }
+  if (shortRsa + weakSig + dsa > 0) {
+    recommendations.push("Replace the weak certificates. Use ECDSA P-256 or RSA of at least 2048 bits, signed with SHA-256 or stronger.");
+  }
+
+  if (moderate > 0) {
+    findings.push({
+      severity: "moderate",
+      title: "Certificates a future quantum computer could forge",
+      detail:
+        "These certificates use RSA, ECDSA or EdDSA. A large future quantum computer could forge them and pretend to be this site. Unlike the key exchange, this needs the quantum computer at the time of the attack, so traffic recorded today is not at risk from this part. Public certificate authorities do not issue post-quantum certificates yet, so nearly every website has this finding.",
+      count: moderate,
+    });
+  }
+  if (pq > 0) {
+    findings.push({ severity: "none", title: "Post-quantum certificates", detail: "These certificates use a post-quantum key and signature (ML-DSA, NIST FIPS 204).", count: pq });
+  }
+  if (unknown > 0) {
+    findings.push({ severity: "info", title: "Unrecognized certificate algorithms", detail: "We could not assess these certificates.", count: unknown });
+  }
+
+  recommendations.push(
+    "Renew certificates automatically (for example with ACME), so that you can move to post-quantum certificates quickly when public certificate authorities issue them.",
+  );
+
+  const overall = findings.reduce<Severity>((acc, x) => worst(acc, x.severity), "none");
+  return { overall, keyExchange: kind, findings, recommendations };
+}
