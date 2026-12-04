@@ -24,6 +24,8 @@ Live site: https://amiquantumready.org
 
 An account, domain, email address or website is rated by its weakest key or setting. An SSH server is rated by its worst finding.
 
+The website check also shows a Chrome status, separate from the quantum rating: from March 15, 2027, Chrome plans to block chains to a Chrome root in which a CA certificate (not the server certificate) has an ECDSA P-256 key ([Chrome Root Program, 2026-12-04](https://groups.google.com/a/ccadb.org/g/public/c/E4M_IG6VT_o)). The status is based on the chain our check saw, and it says "no longer trusts" from that date on.
+
 SSH server ratings (`src/lib/ssh/rating.ts`, sources checked 2026-12-04). The client picks one algorithm from each list the server offers, and current clients never pick a legacy one when a better one is offered. So the report rates what a current client gets:
 
 | Server offers | Rating |

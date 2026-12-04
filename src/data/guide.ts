@@ -88,6 +88,10 @@ export const FAQS = {
       a: "Browsers trust a root certificate because it is in their trust store, not because of its signature. RFC 5280 does not include a self-signed root in the path that is checked. So the report rates only the root's public key: a large future quantum computer could work out an RSA, ECDSA or EdDSA root key and sign false certificates with it. A root with an RSA key below 2048 bits gets a High rating. The report also shows whether the server sent the root or our server took it from its trust store (the Mozilla list in Node.js).",
     },
     {
+      q: "Will Chrome stop trusting my site in 2027?",
+      a: 'It can, if a CA certificate in your chain has an ECDSA P-256 key. On December 4, 2026, the Chrome Root Program announced: "starting at 00:00:00 UTC on March 15, 2027, Chrome plans to block TLS server authentication certificates that chain to a root in the Chrome Root Store if any CA certificate in the chain has an ECDSA P-256 (secp256r1) key." The key of your own server certificate does not count: "A leaf certificate with a P-256 key will continue to work as long as no CA certificate in its chain uses P-256." The website check shows a Chrome status based on the chain it saw, but Chrome builds its own path and can choose a different chain. If your site is affected, ask your certificate authority or hosting provider for a certificate from a chain without P-256 CA keys before that date. Chrome recommends "P-384, or RSA with a modulus of at least 3072 bits." This is a trust deadline, not a quantum break, so it does not change the quantum rating.',
+    },
+    {
       q: "What if a website does not use post-quantum key exchange?",
       a: "Our check offered X25519MLKEM768 and the server chose a classic method, such as X25519. Someone who records this traffic today could decrypt it later with a large quantum computer. The site owner can enable X25519MLKEM768 on the server or CDN. It needs TLS 1.3, and servers built with OpenSSL 3.5 or later offer it by default.",
     },
