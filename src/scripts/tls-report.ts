@@ -102,7 +102,7 @@ function certCard(c: CertInfo, selfSignedLeaf: boolean, chrome: ChromeP256): HTM
         el(
           "span",
           `inline-block rounded-full px-2 py-0.5 text-xs font-semibold ${WARN}`,
-          chrome.enforced ? "P-256 CA key: Chrome distrust since March 15, 2027" : "P-256 CA key: Chrome distrust from March 15, 2027",
+          chrome.enforced ? "P-256 CA key: Chrome's planned distrust date has passed" : "P-256 CA key: Chrome distrust from March 15, 2027",
         ),
     ),
     el(
@@ -209,8 +209,8 @@ function render(host: string, f: TlsFacts, r: TlsReport): HTMLElement {
         el(
           "div",
           "flex flex-wrap items-center gap-2",
-          el("span", `rounded-full px-2.5 py-0.5 text-xs font-semibold ${WARN}`, chrome.enforced ? "Chrome no longer trusts this chain" : "Action needed by March 15, 2027"),
-          el("h3", "font-semibold", chrome.enforced ? "CA keys that Chrome no longer trusts" : "CA keys that Chrome will stop trusting"),
+          el("span", `rounded-full px-2.5 py-0.5 text-xs font-semibold ${WARN}`, chrome.enforced ? "Chrome's planned date has passed" : "Action needed by March 15, 2027"),
+          el("h3", "font-semibold", chrome.enforced ? "CA keys that Chrome 164 and later are expected to reject" : "CA keys that Chrome will stop trusting"),
         ),
         el("p", "mt-2 text-sm leading-relaxed text-slate-700", chrome.detail),
         el("p", "mt-2 text-sm leading-relaxed font-medium text-slate-900", chrome.recommendation),

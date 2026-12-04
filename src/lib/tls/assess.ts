@@ -214,7 +214,7 @@ export type ChromeP256Status = "affected" | "not-affected" | "unknown";
 
 export interface ChromeP256 {
   status: ChromeP256Status;
-  /** The deadline has passed on the check's clock. */
+  /** The planned date has passed on the check's clock. The source calls it a plan, so the text never says it happened. */
   enforced: boolean;
   /** Short text for the summary, e.g. "Affected: Chrome plans to stop trusting this chain on March 15, 2027". */
   label: string;
@@ -254,10 +254,10 @@ export function chromeP256(f: TlsFacts, now: Date): ChromeP256 {
     enforced,
     p256Cas,
     status: "affected",
-    label: enforced ? "Affected: Chrome no longer trusts this chain" : "Affected: Chrome plans to stop trusting this chain on March 15, 2027",
+    label: enforced ? "Affected: Chrome's planned date (March 15, 2027) has passed" : "Affected: Chrome plans to stop trusting this chain on March 15, 2027",
     detail: `In the chain our check saw, ${names} ${p256Cas.length === 1 ? "is a CA certificate" : "are CA certificates"} with an ECDSA P-256 key. ${
       enforced
-        ? "Since March 15, 2027, Chrome blocks certificates whose chain to a Chrome root relies on such a CA certificate, and affected sites show a certificate error."
+        ? "Chrome's planned date (March 15, 2027) has passed. The Chrome Root Program expects Chrome 164 and later to reject certificates whose chain to a Chrome root relies on such a CA certificate, and affected sites to show a certificate error."
         : "From March 15, 2027, Chrome plans to block certificates whose chain to a Chrome root relies on such a CA certificate, and affected sites will show a certificate error."
     } The Chrome Root Program links this to the move to post-quantum cryptography. It is not a quantum break, and it does not change the quantum rating. Chrome builds its own path and can choose a different chain, so this result is based on the chain our check saw.`,
     recommendation:

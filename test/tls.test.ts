@@ -342,14 +342,15 @@ describe("chromeP256", () => {
     const b = chromeP256(facts("cloudflare.com"), before);
     const a = chromeP256(facts("cloudflare.com"), after);
     expect([b.enforced, b.label]).toEqual([false, "Affected: Chrome plans to stop trusting this chain on March 15, 2027"]);
-    expect([a.enforced, a.label]).toEqual([true, "Affected: Chrome no longer trusts this chain"]);
+    expect([a.enforced, a.label]).toEqual([true, "Affected: Chrome's planned date (March 15, 2027) has passed"]);
     expect(b.recommendation).toContain("before March 15, 2027");
     expect(a.recommendation).not.toContain("before");
     expect(b.detail).toContain("based on the chain our check saw");
     expect(b.detail).toContain("From March 15, 2027, Chrome plans to block");
     expect(b.detail).toContain("will show a certificate error");
-    expect(a.detail).toContain("Since March 15, 2027, Chrome blocks");
-    expect(a.detail).not.toContain("plans");
+    expect(a.detail).toContain("The Chrome Root Program expects Chrome 164 and later to reject");
+    // After the date, the text still reports a plan, never an enforced fact.
+    expect(a.detail).not.toMatch(/no longer trusts|Chrome blocks/);
     expect(chromeP256(facts("amazon.com"), before).detail).toContain("can choose a different chain");
   });
 
