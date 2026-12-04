@@ -4,15 +4,18 @@ import type { Page } from "@playwright/test";
 import { mockAll, PAGES, REPORTS } from "../scenarios";
 import { expect, overall, test } from "../test";
 
-// The site never calls anything quantum-safe. These disclaimers use the word
-// on purpose, to say so. Any other sentence with it fails the test.
-const DISCLAIMERS = new Set([
-  "We never call an account quantum-safe.",
-  "A scan only sees public keys, so we never call an account quantum-safe.",
-  "A clean result does not make an account quantum-safe.",
-  "This does not make the account quantum-safe.",
-  "Ed25519 is a good choice: it is short, fast and strong against classical attacks (it is not quantum-safe).",
-]);
+// The site never calls anything quantum-safe. These exact sentences use the
+// word on purpose, to say so. They are removed from the text first, and any
+// other use of the words in BANNED fails the test. A new disclaimer must be
+// added here on purpose, as an exact sentence; do not loosen the check.
+const DISCLAIMERS = [
+  "We never call an account quantum-safe.", // src/pages/index.astro:123
+  "A scan only sees public keys, so we never call an account quantum-safe.", // src/pages/index.astro:184
+  "A clean result does not make an account quantum-safe.", // src/scripts/account-report.ts:189
+  "This does not make the account quantum-safe.", // src/lib/assess.ts:152
+  "Ed25519 is a good choice: it is short, fast and strong against classical attacks (it is not quantum-safe).", // src/lib/assess.ts:200
+];
+const BANNED = /quantum[\s-]?(safe|proof|resistant|secure)/gi;
 
 /** All text a visitor can read, with every FAQ answer opened. */
 async function visibleText(page: Page) {
@@ -21,11 +24,11 @@ async function visibleText(page: Page) {
   return [await page.title(), meta ?? "", await page.locator("body").innerText()].join("\n");
 }
 
-const claims = (text: string) =>
-  text
-    .split(/\n+|(?<=[.!?])\s+/)
-    .map((s) => s.trim())
-    .filter((s) => /quantum[\s-]?(safe|proof)/i.test(s) && !DISCLAIMERS.has(s));
+/** Each banned word left after removing the disclaimers, with some text around it. */
+function claims(text: string) {
+  const rest = DISCLAIMERS.reduce((t, d) => t.split(d).join(" "), text.replace(/\s+/g, " "));
+  return [...rest.matchAll(BANNED)].map((m) => rest.slice(Math.max(0, m.index - 60), m.index + m[0].length + 20));
+}
 
 async function open(page: Page, url: string) {
   await mockAll(page);
