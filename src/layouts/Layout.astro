@@ -56,6 +56,7 @@ const fullTitle = title ? `${title} · ${SITE.name}` : `${SITE.name} · Free pos
   <head>
     <meta charset="utf-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <meta name="referrer" content="strict-origin-when-cross-origin" />
     <meta name="description" content={description} />
     <meta
       name="robots"
@@ -95,8 +96,8 @@ const fullTitle = title ? `${title} · ${SITE.name}` : `${SITE.name} · Free pos
          The <noscript> list in the header shows the links instead. -->
     <noscript><style>#menu-button { display: none; }</style></noscript>
     <script is:inline>
-      // Vercel Web Analytics sends the full page URL. Remove the query string (it holds the checked username or
-      // domain, ?q=) and the hash before a page view leaves the browser. Send nothing if the visitor opted out on
+      // Vercel Web Analytics sends the full page URL. Remove the hash (it holds the checked username, domain or
+      // host, #q=) and the query string (old links used ?q=) before a page view leaves the browser. Send nothing if the visitor opted out on
       // /privacy/ (same storage key there) or the browser sends Global Privacy Control. This runs before the
       // analytics script loads.
       window.webAnalyticsBeforeSend = (event) => {
@@ -277,7 +278,7 @@ const fullTitle = title ? `${title} · ${SITE.name}` : `${SITE.name} · Free pos
       </div>
       <div class="border-t border-slate-200">
         <div class="mx-auto flex max-w-6xl flex-col gap-2 px-4 py-5 text-xs text-slate-500 sm:flex-row sm:items-center sm:justify-between sm:px-6">
-          <p>Scans run in your browser against public data. Page views are counted without cookies.</p>
+          <p>Checks use public data and nothing is stored. Page views are counted without cookies.</p>
           <p class="font-mono">{SITE.domain}</p>
         </div>
       </div>

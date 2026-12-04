@@ -38,8 +38,8 @@ const severities = [
       <h1 class="mx-auto mt-4 max-w-3xl text-4xl font-extrabold tracking-tight sm:text-6xl">{SITE.name}</h1>
       <p class="mx-auto mt-4 max-w-2xl text-xl font-medium text-white">{SITE.tagline}</p>
       <p class="mx-auto mt-5 max-w-2xl text-lg text-slate-300">
-        {SITE.description} Every scan runs in your browser and asks the public service directly. We have no server
-        that sees the results.
+        {SITE.description} Most checks run in your browser and ask the public service directly. The website and SSH
+        server checks connect from our server, which stores nothing.
       </p>
       <div class="mt-10">
         <SearchForm />
@@ -60,7 +60,7 @@ const severities = [
 
   <section id="services" class="mx-auto max-w-6xl scroll-mt-24 px-4 py-16 sm:px-6">
     <h2 class="text-2xl font-bold tracking-tight">Choose what to check</h2>
-    <p class="mt-2 text-slate-600">GitHub, GitLab, domains, PGP keys and your browser work today. More services are on the way.</p>
+    <p class="mt-2 text-slate-600">GitHub, GitLab, domains, websites, SSH servers, PGP keys and your browser work today. More services are on the way.</p>
     <div class="mt-8 grid gap-4 sm:grid-cols-2 lg:grid-cols-4">
       {
         SERVICES.map((s, i) => (

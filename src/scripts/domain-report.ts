@@ -1,11 +1,11 @@
-// Runs the DNSSEC check for ?q=<domain> and renders the report.
+// Runs the DNSSEC check for #q=<domain> and renders the report.
 
 import { SEVERITY_LABEL, SEVERITY_ORDER, type Severity } from "../lib/assess";
 import { lookupDomain, normalizeDomain } from "../lib/dns";
 import { algorithmLabel, assessDnskey, buildDomainReport, keyLabel, type DomainReport } from "../lib/dnssec";
 import { ScanError } from "../lib/scan";
 import { SITE } from "../config/site";
-import { badge, el, richText, section, SEV_STYLE, show, stat } from "./ui";
+import { badge, el, onQuery, richText, section, SEV_STYLE, show, stat } from "./ui";
 
 type Facts = Awaited<ReturnType<typeof lookupDomain>>;
 
@@ -124,23 +124,22 @@ function render(f: Facts, report: DomainReport): HTMLElement {
   return el("div", "", banner, stats, findings, table, recs, scope);
 }
 
-async function run() {
-  const raw = new URLSearchParams(location.search).get("q")?.trim();
-  if (!raw) return;
-  document.querySelector<HTMLInputElement>("#search-input")!.value = raw;
+async function run(raw: string, stale: () => boolean) {
   const domain = normalizeDomain(raw);
   document.title = `${domain ?? raw} · Domain check · ${SITE.name}`;
   show("loading");
   try {
     if (!domain) throw new ScanError("invalid", "That is not a valid domain name.");
     const facts = await lookupDomain(domain);
+    if (stale()) return;
     document.getElementById("state-report")!.replaceChildren(render(facts, buildDomainReport(facts)));
     show("report");
   } catch (e) {
+    if (stale()) return;
     document.querySelector("#state-error [data-error-message]")!.textContent =
       e instanceof ScanError ? e.message : "Something went wrong while looking up the domain.";
     show("error");
   }
 }
 
-run();
+onQuery(run);

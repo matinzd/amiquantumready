@@ -10,10 +10,12 @@ const keyFile = readdirSync("public").find((f) => /^[a-f0-9]{32}\.txt$/.test(f))
 if (!keyFile) throw new Error("No IndexNow key file (public/<32 hex chars>.txt) found.");
 const key = readFileSync(`public/${keyFile}`, "utf8").trim();
 
-const urls = readdirSync("dist")
+// The Vercel adapter puts the static files in dist/client/.
+const dir = "dist/client";
+const urls = readdirSync(dir)
   .filter((f) => /^sitemap-\d+\.xml$/.test(f))
-  .flatMap((f) => [...readFileSync(`dist/${f}`, "utf8").matchAll(/<loc>(.*?)<\/loc>/g)].map((m) => m[1]));
-if (urls.length === 0) throw new Error("No URLs in dist/sitemap-*.xml. Run `npm run build` first.");
+  .flatMap((f) => [...readFileSync(`${dir}/${f}`, "utf8").matchAll(/<loc>(.*?)<\/loc>/g)].map((m) => m[1]));
+if (urls.length === 0) throw new Error(`No URLs in ${dir}/sitemap-*.xml. Run \`npm run build\` first.`);
 
 const { origin, host } = new URL(urls[0]);
 const keyLocation = `${origin}/${keyFile}`;

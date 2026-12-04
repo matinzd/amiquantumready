@@ -1,11 +1,11 @@
-// Runs the email PGP key check for ?q=<email> and renders the report.
+// Runs the email PGP key check for #q=<email> and renders the report.
 
 import { SEVERITY_LABEL, type Severity } from "../lib/assess";
 import { lookupEmailKey } from "../lib/keyserver";
 import { buildPgpReport, pgpKeyLabel } from "../lib/openpgp";
 import { ScanError } from "../lib/scan";
 import { SITE } from "../config/site";
-import { el, findingCards, pgpTable, readCerts, recommendationList, section, SEV_STYLE, show, stat } from "./ui";
+import { el, findingCards, onQuery, pgpTable, readCerts, recommendationList, section, SEV_STYLE, show, stat } from "./ui";
 
 const HEADLINE: Record<Severity, string> = {
   high: "Weak or deprecated PGP keys",
@@ -14,14 +14,12 @@ const HEADLINE: Record<Severity, string> = {
   none: "Post-quantum PGP key",
 };
 
-async function run() {
-  const email = new URLSearchParams(location.search).get("q")?.trim();
-  if (!email) return;
-  document.querySelector<HTMLInputElement>("#search-input")!.value = email;
+async function run(email: string, stale: () => boolean) {
   document.title = `${email} · Email check · ${SITE.name}`;
   show("loading");
   try {
     const { certs, unreadable } = await readCerts([{ armored: await lookupEmailKey(email) }]);
+    if (stale()) return;
     if (certs.length === 0) throw new ScanError("api", "keys.openpgp.org returned a key we could not read.");
     const keys = certs.flatMap((c) => c.keys);
     const report = buildPgpReport(keys, { unreadable });
@@ -68,10 +66,11 @@ async function run() {
       );
     show("report");
   } catch (e) {
+    if (stale()) return;
     document.querySelector("#state-error [data-error-message]")!.textContent =
       e instanceof ScanError ? e.message : "Something went wrong while reading the key.";
     show("error");
   }
 }
 
-run();
+onQuery(run);

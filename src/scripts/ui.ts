@@ -50,6 +50,37 @@ export function show(id: "idle" | "loading" | "error" | "report") {
   }
 }
 
+/**
+ * Reads the checked value from the URL fragment (`#q=<value>`). Browsers never
+ * send the fragment to a server or in a Referer header. Old links put the value
+ * in the query (`?q=`); it is moved to the fragment before any check runs.
+ */
+export function readQuery(): string {
+  const legacy = new URLSearchParams(location.search).get("q");
+  if (legacy !== null) history.replaceState(null, "", `${location.pathname}#q=${encodeURIComponent(legacy)}`);
+  return new URLSearchParams(location.hash.slice(1)).get("q")?.trim() ?? "";
+}
+
+/**
+ * Runs `check` for the value in the URL now and each time the fragment changes
+ * (the search form on a check page only changes the fragment). `stale()` turns
+ * true once a newer check has started, so an old result is not shown.
+ */
+export function onQuery(check: (q: string, stale: () => boolean) => Promise<void>) {
+  let current = 0;
+  const run = () => {
+    const q = readQuery();
+    // A link to a section on the page (#faq) is not a new check.
+    if (location.hash && !new URLSearchParams(location.hash.slice(1)).has("q")) return;
+    const id = ++current;
+    document.querySelector<HTMLInputElement>("#search-input")!.value = q;
+    if (!q) return show("idle");
+    void check(q, () => id !== current);
+  };
+  addEventListener("hashchange", run);
+  run();
+}
+
 
 /** Findings as cards, most severe first. */
 export function findingCards(findings: Finding[]): HTMLElement {

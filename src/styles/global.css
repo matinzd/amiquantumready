@@ -28,6 +28,17 @@ body {
   color: #0f172a;
 }
 
+/* Inter's contextual alternates ("calt") draw an "x" between digits as "×",
+   which breaks algorithm names such as mlkem768x25519-sha256. Turning "calt"
+   off everywhere would also change colons in times and arrows, so it is off
+   only where algorithm names appear in plain text. */
+#faq,
+#algorithms,
+#state-idle,
+#state-report {
+  font-feature-settings: "calt" 0;
+}
+
 /* Motion. Everything is off for people who ask for reduced motion. Hidden
    states live only in keyframes, so content stays visible if an animation
    does not run. */

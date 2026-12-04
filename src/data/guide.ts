@@ -29,7 +29,7 @@ export const FAQS = {
   home: [
     {
       q: "What does Am I Quantum Ready check?",
-      a: "It checks the public SSH and GPG keys on a GitHub or GitLab.com account, the PGP key published for an email address, the DNSSEC keys of a domain, and the TLS key exchange of your browser. For each key, it names the algorithm and key size and rates the quantum risk. The tool is free and needs no sign-in.",
+      a: "It checks the public SSH and GPG keys on a GitHub or GitLab.com account, the PGP key published for an email address, the DNSSEC keys of a domain, the TLS key exchange and certificates of a website, the algorithms an SSH server offers, and the TLS key exchange of your browser. For each key, it names the algorithm and key size and rates the quantum risk. The tool is free and needs no sign-in.",
     },
     {
       q: "How do I check if my domain is quantum ready?",
@@ -41,7 +41,7 @@ export const FAQS = {
     },
     {
       q: "Are my checks private?",
-      a: "Scans run in your browser. Your browser asks the public service directly (GitHub, GitLab, Google Public DNS, keys.openpgp.org or Cloudflare), so that service sees the username, domain or email address you check. We have no server that sees or stores the results.",
+      a: "Most checks run in your browser. Your browser asks the public service directly (GitHub, GitLab, Google Public DNS, keys.openpgp.org or Cloudflare), so that service sees the username, domain or email address you check, and our server does not. The website and SSH server checks run on our server, because browsers cannot open TLS or SSH connections. Our server receives only the hostname, connects to it once and sends back the result. It stores nothing and does not log the hostname.",
     },
   ],
   github: accountFaqs(GITHUB),
@@ -74,6 +74,62 @@ export const FAQS = {
       a: "Yes. RFC 9980 adds post-quantum algorithms to OpenPGP: ML-KEM for encryption, and ML-DSA and SLH-DSA for signatures. When your OpenPGP software supports it, add an ML-KEM-768+X25519 encryption subkey.",
     },
   ],
+  websites: [
+    {
+      q: "How do I check if a website uses post-quantum encryption?",
+      a: "Enter the website's hostname in the search box. Our server opens one TLS connection to it on port 443, offering the post-quantum X25519MLKEM768 key exchange and classic methods. The report shows which key exchange the server chose, the TLS version, and the certificate chain from the root down to the server certificate, with the key and signature of each certificate and a rating for each. The check is free and needs no sign-in.",
+    },
+    {
+      q: "Why are the certificates rated Moderate when the key exchange is post-quantum?",
+      a: "They protect against different attacks. The key exchange keeps traffic private, and traffic recorded today could be decrypted later if it is classic. The certificate proves the site's identity. A large quantum computer could forge it, but only while that computer exists and runs the attack, so recorded traffic is not at risk from this part. Public certificate authorities do not issue post-quantum certificates yet, so nearly every website gets a Moderate rating for its certificates.",
+    },
+    {
+      q: "Why is the root certificate's signature not rated?",
+      a: "Browsers trust a root certificate because it is in their trust store, not because of its signature. RFC 5280 does not include a self-signed root in the path that is checked. So the report rates only the root's public key: a large future quantum computer could work out an RSA, ECDSA or EdDSA root key and sign false certificates with it. A root with an RSA key below 2048 bits gets a High rating. The report also shows whether the server sent the root or our server took it from its trust store (the Mozilla list in Node.js).",
+    },
+    {
+      q: "Will Chrome stop trusting my site in 2027?",
+      a: 'It can, if a CA certificate in your chain has an ECDSA P-256 key. In a post on the CCADB public list on December 4, 2026, the Chrome Root Program wrote: "starting at 00:00:00 UTC on March 15, 2027, Chrome plans to block TLS server authentication certificates that chain to a root in the Chrome Root Store if any CA certificate in the chain has an ECDSA P-256 (secp256r1) key." The key of your own server certificate does not count: "A leaf certificate with a P-256 key will continue to work as long as no CA certificate in its chain uses P-256." The website check shows a Chrome status based on the chain it saw, but Chrome builds its own path and can choose a different chain. If your site is affected, ask your certificate authority or hosting provider for a certificate from a chain without P-256 CA keys before that date. Chrome recommends "P-384, or RSA with a modulus of at least 3072 bits." This is a trust deadline, not a quantum break, so it does not change the quantum rating.',
+    },
+    {
+      q: "What if a website does not use post-quantum key exchange?",
+      a: "Our check offered X25519MLKEM768 and the server chose a classic method, such as X25519. Someone who records this traffic today could decrypt it later with a large quantum computer. The site owner can enable X25519MLKEM768 on the server or CDN. It needs TLS 1.3, and servers built with OpenSSL 3.5 or later offer it by default.",
+    },
+    {
+      q: "Why can the website check not reach a site?",
+      a: "The check only connects to port 443, and only to public addresses. A host with only IPv6 addresses cannot be checked yet, because our server cannot reach IPv6. When a host has both, the check uses IPv4. The website and SSH server checks together allow 20 checks per minute from one IP address; after that, wait a minute.",
+    },
+    {
+      q: "Does the website check store the hostname?",
+      a: "No. Our server receives the hostname, connects to it once on port 443 and sends back the result. It stores nothing and does not log the hostname. It does not connect to private or reserved addresses, such as a home or company network.",
+    },
+  ],
+  "ssh-servers": [
+    {
+      q: "How do I check if my SSH server is quantum ready?",
+      a: "Enter the server's hostname or public IP address in the search box. Our server connects to port 22, reads the server's first key exchange message and closes the connection, without signing in. The report lists every key exchange, host key, cipher and MAC algorithm the server offers, and marks each one it can rate as post-quantum, quantum-vulnerable or legacy.",
+    },
+    {
+      q: "Which SSH servers support post-quantum key exchange?",
+      a: `OpenSSH 9.0 and later offer sntrup761x25519-sha512, a hybrid of NTRU Prime and X25519. OpenSSH 9.9 and later also offer mlkem768x25519-sha256, a hybrid of ML-KEM-768 (FIPS 203) and X25519, which OpenSSH 10.0 and later clients use by default. As of ${GITHUB.checked}, github.com and gitlab.com offer mlkem768x25519-sha256. The client picks the method, so an old client still uses a classic one.`,
+    },
+    {
+      q: "Why are the host keys rated quantum-vulnerable?",
+      a: "A large future quantum computer could forge RSA, ECDSA and Ed25519 signatures and so impersonate the server. It would have to do this during the connection, so sessions recorded today are not at risk from the host key. The key exchange protects recorded sessions.",
+    },
+    {
+      q: "My server still offers ssh-rsa or other legacy algorithms. Is that a problem?",
+      a: "Usually not. The client picks from the list the server offers, and current OpenSSH clients do not offer ssh-rsa, ssh-dss, arcfour or SHA-1 key exchange by default, so only old clients could use them. The report rates them Informational and suggests removing them. It rates them High only when a list offers nothing but weak algorithms, because then every client must use one.",
+    },
+    {
+      q: "Why does the report not show my host key size?",
+      a: "The check reads only the list of algorithms the server offers, and stops before the key exchange. The server sends its host key later in the key exchange, so the report cannot show the key itself or its size.",
+    },
+    {
+      q: "Why does the check fail for my server?",
+      a: "The check only connects to port 22, and only to public addresses. A server on another port, behind a firewall, or on a private network cannot be checked. A host with only IPv6 addresses cannot be checked yet, because our server cannot reach IPv6. When a host has both, the check uses IPv4. The website and SSH server checks together allow 20 checks per minute from one IP address; after that, wait a minute.",
+    },
+  ],
   browser: [
     {
       q: "How do I check if my browser uses post-quantum encryption?",
@@ -96,7 +152,7 @@ export const faqJsonLd = (faqs: Faq[]) => ({
   mainEntity: faqs.map((f) => ({ "@type": "Question", name: f.q, acceptedAnswer: { "@type": "Answer", text: f.a } })),
 });
 
-/** One row per check. Algorithm lists come from src/lib/{assess,openpgp,dnssec,browser}.ts. */
+/** One row per check. Algorithm lists come from src/lib/{assess,openpgp,dnssec,browser,tls/assess}.ts and src/lib/ssh/rating.ts. */
 export const ALGORITHM_ROWS = [
   {
     check: "SSH keys on GitHub and GitLab.com",
@@ -115,6 +171,18 @@ export const ALGORITHM_ROWS = [
     href: "/check/domain/",
     vulnerable: "RSA, ECDSA, Ed25519, Ed448",
     postQuantum: "No standard yet. ML-DSA-44 (FIPS 204) is in IANA's registry as algorithm 18, but it is experimental.",
+  },
+  {
+    check: "TLS key exchange and certificates of a website",
+    href: "/check/websites/",
+    vulnerable: "X25519, ECDHE, DHE and RSA key exchange; RSA, ECDSA and EdDSA certificates",
+    postQuantum: "X25519MLKEM768 for key exchange (FIPS 203). Public certificate authorities do not issue ML-DSA (FIPS 204) certificates yet.",
+  },
+  {
+    check: "SSH servers (key exchange and host keys)",
+    href: "/check/ssh-servers/",
+    vulnerable: "Classic key exchange (Curve25519, ECDH, Diffie-Hellman), RSA, ECDSA and Ed25519 host keys",
+    postQuantum: "Hybrid key exchange: mlkem768x25519-sha256 (ML-KEM-768, FIPS 203) or sntrup761x25519-sha512 (NTRU Prime). For host keys, OpenSSH 10.6 added ssh-mldsa44-ed25519, a hybrid of ML-DSA-44 (FIPS 204) and Ed25519.",
   },
   {
     check: "TLS key exchange of your browser",

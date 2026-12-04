@@ -1,0 +1,22 @@
+---
+// Tells visitors without JavaScript that the check cannot run. Every check
+// renders its report in the browser. `boxed` is for pages with no idle box
+// to put the note in.
+interface Props {
+  boxed?: boolean;
+}
+const { boxed = false } = Astro.props;
+const note = "This check needs JavaScript to show the report.";
+---
+
+<noscript>
+  {
+    boxed ? (
+      <div class="rounded-xl border border-slate-200 bg-white p-6">
+        <p class="font-medium text-slate-900">{note}</p>
+      </div>
+    ) : (
+      <p class="mt-4 text-sm font-medium text-slate-900">{note}</p>
+    )
+  }
+</noscript>

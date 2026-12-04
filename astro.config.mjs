@@ -2,6 +2,7 @@
 import { defineConfig } from 'astro/config';
 import tailwindcss from '@tailwindcss/vite';
 import sitemap from '@astrojs/sitemap';
+import vercel from '@astrojs/vercel';
 import { SERVICES } from './src/data/services';
 import { SITE } from './src/config/site';
 import { latestNewsDate, NEWS, newsHref } from './src/data/awareness';
@@ -22,6 +23,8 @@ const lastmodByPath = new Map([
 export default defineConfig({
   site: SITE.url,
   trailingSlash: 'always',
+  // Pages stay static. Only the endpoints in src/pages/api/ (prerender = false) run as a Vercel function.
+  adapter: vercel(),
   vite: {
     plugins: [tailwindcss()],
   },

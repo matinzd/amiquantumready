@@ -4,6 +4,7 @@ import Breadcrumbs from "../../components/Breadcrumbs.astro";
 import FaqSection from "../../components/FaqSection.astro";
 import { FAQS, faqJsonLd } from "../../data/guide";
 import SearchForm from "../../components/SearchForm.astro";
+import NoScriptNote from "../../components/NoScriptNote.astro";
 import { SERVICES } from "../../data/services";
 import { breadcrumbJsonLd, graphJsonLd, webApplicationJsonLd } from "../../lib/seo";
 
@@ -42,9 +43,10 @@ const jsonLd = graphJsonLd(
         {service.checks.map((c) => <li>{c}</li>)}
       </ul>
       <p class="mt-4 text-sm text-slate-500">
-        Your browser looks the domain up through Google Public DNS (dns.google), so Google sees the domain name. We have
-        no server that sees or stores the results. This check covers DNSSEC only, not the website's HTTPS certificate.
+        Your browser looks the domain up through Google Public DNS (dns.google), so Google sees the domain name. The
+        domain stays after the # in this page's address, so our server does not receive it or the results. This check covers DNSSEC only, not the website's HTTPS certificate.
       </p>
+      <NoScriptNote />
     </div>
 
     <div id="state-loading" hidden class="flex items-center justify-center gap-3 py-16 text-slate-600">

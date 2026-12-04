@@ -7,7 +7,7 @@ import { breadcrumbJsonLd, graphJsonLd, webPageJsonLd } from "../lib/seo";
 
 const UPDATED = formatDate(SITE.privacyUpdated);
 const description =
-  "What Am I Quantum Ready? collects (cookieless page-view counts) and what it does not (your checks, cookies, accounts).";
+  "What Am I Quantum Ready? collects (cookieless page-view counts), what it does not (stored checks, cookies, accounts), and what the website and SSH server checks send to our server.";
 const crumbs = [
   { name: "Home", path: "/" },
   { name: "Privacy policy", path: "/privacy/" },
@@ -56,8 +56,9 @@ const checks = [
       <Breadcrumbs items={crumbs} />
       <h1 class="text-3xl font-extrabold tracking-tight sm:text-4xl">Privacy policy</h1>
       <p class="mt-3 text-slate-300">
-        No accounts, no cookies, no database. We count page views without cookies, and we never receive the usernames
-        or domains you check.
+        No accounts, no cookies, no database. We count page views without cookies, and we never store what you check.
+        For most checks, your browser asks the public service directly and we receive nothing. The website and SSH
+        server checks send only the hostname to our server.
       </p>
       <p class="mt-3 text-sm text-slate-400">Last updated: {UPDATED}</p>
     </div>
@@ -83,8 +84,9 @@ const checks = [
         your IP address, and we only see totals.
       </p>
       <p class="mt-3">
-        Before a page view leaves your browser, our code removes everything after the <code class="font-mono text-sm">?</code>{" "}
-        in the address. That part holds the username or domain you check, so it never reaches Vercel's analytics.
+        Before a page view leaves your browser, our code removes everything after the{" "}
+        <code class="font-mono text-sm">#</code> or <code class="font-mono text-sm">?</code> in the address, so the value
+        you check never reaches Vercel's analytics.
       </p>
     </section>
 
@@ -107,10 +109,28 @@ const checks = [
       </div>
     </section>
 
+    <section id="addresses" class="scroll-mt-24">
+      <h2 class="text-xl font-bold tracking-tight text-slate-900">What the page address holds</h2>
+      <p class="mt-3">
+        A check page keeps the username, domain, email address or host you check after the{" "}
+        <code class="font-mono text-sm">#</code> in its address, for example{" "}
+        <code class="font-mono text-sm">/check/domain/#q=example.com</code>. Browsers never send that part to a server,
+        so loading the page does not send the value to Vercel, and it is not in the Referer header of any request.
+      </p>
+      <p class="mt-3">
+        Older links put the value after <code class="font-mono text-sm">?q=</code>. Such a link still works, but your
+        browser sends its full address to Vercel when it loads the page. The page then moves the value after the{" "}
+        <code class="font-mono text-sm">#</code> before the check runs.
+      </p>
+    </section>
+
     <section>
       <h2 class="text-xl font-bold tracking-tight text-slate-900">What we do not collect</h2>
       <ul class="mt-3 list-disc space-y-1 pl-6">
-        <li>Your check results, or the usernames and domains you enter</li>
+        <li>
+          Your check results, or the usernames, domains and email addresses you enter. The website and SSH server checks
+          send a hostname to our server; see <a href="#server-checks" class="font-medium text-slate-900 underline">below</a>.
+        </li>
         <li>Cookies, local storage or any other data saved in your browser, except your opt-out choice if you make one</li>
         <li>Accounts, sign-ins, email addresses or names</li>
         <li>Advertising or cross-site tracking. We do not sell or share data.</li>
@@ -120,8 +140,8 @@ const checks = [
     <section>
       <h2 class="text-xl font-bold tracking-tight text-slate-900">Where your checks go</h2>
       <p class="mt-3">
-        Checks run in your browser. Your browser sends each request directly to the service below, not through us.
-        Like any website, each service sees your IP address. Their own privacy policies apply.
+        Most checks run in your browser. Your browser sends each request directly to the service below, not through
+        us. Like any website, each service sees your IP address. Their own privacy policies apply.
       </p>
       <div class="mt-4 overflow-x-auto rounded-xl border border-slate-200 bg-white">
         <table class="w-full text-left text-sm">
@@ -153,11 +173,38 @@ const checks = [
       </div>
     </section>
 
+    <section id="server-checks" class="scroll-mt-24">
+      <h2 class="text-xl font-bold tracking-tight text-slate-900">Website and SSH server checks</h2>
+      <p class="mt-3">
+        Browsers cannot open TLS or SSH connections themselves, so these two checks run in a server function. The
+        function is our code, and Vercel runs it. When you start one of these checks:
+      </p>
+      <ul class="mt-3 list-disc space-y-1 pl-6">
+        <li>
+          Your browser sends the hostname you entered to our function. The hostname is in the body of the request, not
+          in its address, so it is not part of the addresses that Vercel records for requests.
+        </li>
+        <li>
+          The function connects to that host once (port 443 for a website, port 22 for an SSH server), reads its public
+          settings and sends the result back to your browser.
+        </li>
+        <li>Our code does not store the hostname or the result, and it does not write them to a log.</li>
+        <li>
+          The host you check sees a connection from Vercel's servers, not from your IP address. The function does not
+          connect to private or reserved network addresses.
+        </li>
+      </ul>
+      <p class="mt-3">
+        Vercel processes each request to the function like any other request to this site, as described under Hosting.
+      </p>
+    </section>
+
     <section>
       <h2 class="text-xl font-bold tracking-tight text-slate-900">Hosting</h2>
       <p class="mt-3">
-        Vercel hosts this site. Like any web host, Vercel receives your IP address when your browser loads a page, so it
-        can deliver the page and protect the site from abuse. See{" "}
+        Vercel hosts this site and runs the server function for the website and SSH server checks. Like any web host,
+        Vercel receives your IP address when your browser loads a page or calls the function, so it can deliver the page
+        and protect the site from abuse. See{" "}
         <a href="https://vercel.com/legal/privacy-policy" class="font-medium text-slate-900 underline" rel="noopener">Vercel's privacy policy</a>.
         Fonts and scripts load from this site, not from other domains.
       </p>

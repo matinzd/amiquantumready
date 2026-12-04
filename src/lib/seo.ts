@@ -236,7 +236,7 @@ export function buildLlmsTxt(): string {
   const lines = [
     `# ${SITE.name}`,
     "",
-    `> ${SITE.description} Every scan runs in the visitor's browser against public APIs; no sign-in, no cookies, no server sees or stores results.`,
+    `> ${SITE.description} Most checks run in the visitor's browser against public APIs. The website and SSH server checks run on our server function, which receives only the hostname, connects once and stores nothing. No sign-in, no cookies, and no results are stored.`,
     "",
     "## Available checks",
     "",

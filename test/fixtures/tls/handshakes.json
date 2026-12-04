@@ -1,0 +1,101 @@
+{
+  "cloudflare.com": {
+    "protocol": "TLSv1.3",
+    "cipher": "TLS_AES_256_GCM_SHA384",
+    "group": "X25519MLKEM768",
+    "groupType": "TLSGroup",
+    "groupBits": null,
+    "authorized": true,
+    "authorizationError": null
+  },
+  "google.com": {
+    "protocol": "TLSv1.3",
+    "cipher": "TLS_AES_256_GCM_SHA384",
+    "group": "X25519MLKEM768",
+    "groupType": "TLSGroup",
+    "groupBits": null,
+    "authorized": true,
+    "authorizationError": null
+  },
+  "amazon.com": {
+    "protocol": "TLSv1.3",
+    "cipher": "TLS_AES_256_GCM_SHA384",
+    "group": "X25519",
+    "groupType": "ECDH",
+    "groupBits": 253,
+    "authorized": true,
+    "authorizationError": null
+  },
+  "microsoft.com": {
+    "protocol": "TLSv1.3",
+    "cipher": "TLS_AES_256_GCM_SHA384",
+    "group": "X25519MLKEM768",
+    "groupType": "TLSGroup",
+    "groupBits": null,
+    "authorized": true,
+    "authorizationError": null
+  },
+  "github.com": {
+    "protocol": "TLSv1.3",
+    "cipher": "TLS_AES_128_GCM_SHA256",
+    "group": "X25519",
+    "groupType": "ECDH",
+    "groupBits": 253,
+    "authorized": true,
+    "authorizationError": null
+  },
+  "sha1-intermediate.badssl.com": {
+    "protocol": "TLSv1.2",
+    "cipher": "TLS_ECDHE_RSA_WITH_AES_128_GCM_SHA256",
+    "group": "prime256v1",
+    "groupType": "ECDH",
+    "groupBits": 256,
+    "authorized": false,
+    "authorizationError": "CERT_HAS_EXPIRED"
+  },
+  "self-signed.badssl.com": {
+    "protocol": "TLSv1.2",
+    "cipher": "TLS_ECDHE_RSA_WITH_AES_128_GCM_SHA256",
+    "group": "prime256v1",
+    "groupType": "ECDH",
+    "groupBits": 256,
+    "authorized": false,
+    "authorizationError": "DEPTH_ZERO_SELF_SIGNED_CERT"
+  },
+  "static-rsa.badssl.com": {
+    "protocol": "TLSv1.2",
+    "cipher": "TLS_RSA_WITH_AES_256_GCM_SHA384",
+    "group": null,
+    "groupType": null,
+    "groupBits": null,
+    "authorized": true,
+    "authorizationError": null
+  },
+  "dh2048.badssl.com": {
+    "protocol": "TLSv1.2",
+    "cipher": "TLS_DHE_RSA_WITH_AES_128_GCM_SHA256",
+    "group": null,
+    "groupType": "DH",
+    "groupBits": 2048,
+    "authorized": true,
+    "authorizationError": null
+  },
+  "www.accv.es": {
+    "protocol": "TLSv1.2",
+    "cipher": "TLS_ECDHE_RSA_WITH_AES_128_GCM_SHA256",
+    "group": "prime256v1",
+    "groupType": "ECDH",
+    "groupBits": 256,
+    "authorized": true,
+    "authorizationError": null
+  },
+  "untrusted-root.badssl.com": {
+    "protocol": "TLSv1.2",
+    "cipher": "TLS_ECDHE_RSA_WITH_AES_128_GCM_SHA256",
+    "group": "prime256v1",
+    "groupType": "ECDH",
+    "groupBits": 256,
+    "authorized": false,
+    "authorizationError": "SELF_SIGNED_CERT_IN_CHAIN"
+  }
+}

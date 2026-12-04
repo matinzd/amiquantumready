@@ -25,3 +25,14 @@ pnpm-debug.log*
 
 # local agent worktrees and settings
 .claude/
+
+# Vercel build output
+.vercel/
+.vercel
+.env*
+
+# Playwright output
+test-results/
+playwright-report/
+blob-report/
+playwright/.cache/

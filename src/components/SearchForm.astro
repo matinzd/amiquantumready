@@ -52,7 +52,10 @@ const { service = SERVICES[0], value = "" } = Astro.props;
 </form>
 
 <script>
-  // Navigate to /check/<service>/?q=<value>. Plain GET navigation, nothing is sent anywhere else.
+  // Navigate to /check/<service>/#q=<value>. The value is in the fragment, which
+  // browsers never send to a server, so the page request does not contain it.
+  // On the same check page only the fragment changes, and the page runs the
+  // check again on "hashchange".
   for (const form of document.querySelectorAll<HTMLFormElement>("form[data-search]")) {
     // Keep the input's label and placeholder in step with the chosen service.
     const select = form.querySelector<HTMLSelectElement>("select[name=service]")!;
@@ -67,7 +70,10 @@ const { service = SERVICES[0], value = "" } = Astro.props;
       const q = String(data.get("q") ?? "").trim().replace(/^@/, "");
       const input = form.querySelector<HTMLInputElement>("input[name=q]")!;
       if (!q) return input.focus();
-      location.href = `/check/${data.get("service")}/?q=${encodeURIComponent(q)}`;
+      const path = `/check/${data.get("service")}/`;
+      const hash = `#q=${encodeURIComponent(q)}`;
+      if (location.pathname === path && location.hash === hash) dispatchEvent(new HashChangeEvent("hashchange"));
+      else location.href = path + hash;
     });
   }
 </script>
