@@ -12,7 +12,9 @@
     "astro": "astro",
     "test": "vitest run",
     "check": "astro check",
-    "indexnow": "node scripts/indexnow.mjs"
+    "indexnow": "node scripts/indexnow.mjs",
+    "test:e2e": "playwright test",
+    "test:e2e:live": "playwright test -c playwright.live.config.ts"
   },
   "dependencies": {
     "@astrojs/sitemap": "^3.7.6",
@@ -26,6 +28,7 @@
   },
   "devDependencies": {
     "@astrojs/check": "^0.9.12",
+    "@playwright/test": "^1.65.2",
     "@types/node": "^24.19.4",
     "typescript": "^6.0.3",
     "vitest": "^5.1.2"
