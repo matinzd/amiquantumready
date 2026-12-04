@@ -102,5 +102,5 @@ done'
 | `GET /api/tls/` | 405 with `Allow: POST` and `Cache-Control: no-store` |
 | `text/plain` body | 415 |
 | `POST /api/tls` (no slash) | 308 to `/api/tls/` |
-| `ipv6.google.com` (IPv6 only) | 502: no IPv6 egress |
+| `ipv6.google.com` (IPv6 only), both checks | 502 `network`: "This host has only IPv6 addresses, and our server cannot reach IPv6 yet." (no IPv6 egress; retested at db45936) |
 | 25 requests in a row | 20 answered, then 429 |
