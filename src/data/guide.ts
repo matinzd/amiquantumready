@@ -29,7 +29,7 @@ export const FAQS = {
   home: [
     {
       q: "What does Am I Quantum Ready check?",
-      a: "It checks the public SSH and GPG keys on a GitHub or GitLab.com account, the PGP key published for an email address, the DNSSEC keys of a domain, and the TLS key exchange of your browser. For each key, it names the algorithm and key size and rates the quantum risk. The tool is free and needs no sign-in.",
+      a: "It checks the public SSH and GPG keys on a GitHub or GitLab.com account, the PGP key published for an email address, the DNSSEC keys of a domain, the TLS key exchange and certificates of a website, and the TLS key exchange of your browser. For each key, it names the algorithm and key size and rates the quantum risk. The tool is free and needs no sign-in.",
     },
     {
       q: "How do I check if my domain is quantum ready?",
@@ -74,6 +74,24 @@ export const FAQS = {
       a: "Yes. RFC 9980 adds post-quantum algorithms to OpenPGP: ML-KEM for encryption, and ML-DSA and SLH-DSA for signatures. When your OpenPGP software supports it, add an ML-KEM-768+X25519 encryption subkey.",
     },
   ],
+  websites: [
+    {
+      q: "How do I check if a website uses post-quantum encryption?",
+      a: "Enter the website's hostname in the search box. Our server opens one TLS connection to it on port 443, offering the post-quantum X25519MLKEM768 key exchange and classic methods. The report shows which key exchange the server chose, the TLS version, and the keys and signatures of the certificates it sent, with a rating for each. The check is free and needs no sign-in.",
+    },
+    {
+      q: "Why are the certificates rated Moderate when the key exchange is post-quantum?",
+      a: "They protect against different attacks. The key exchange keeps traffic private, and traffic recorded today could be decrypted later if it is classic. The certificate proves the site's identity. A large quantum computer could forge it, but only while that computer exists and runs the attack, so recorded traffic is not at risk from this part. Public certificate authorities do not issue post-quantum certificates yet, so nearly every website gets a Moderate rating for its certificates.",
+    },
+    {
+      q: "What if a website does not use post-quantum key exchange?",
+      a: "Our check offered X25519MLKEM768 and the server chose a classic method, such as X25519. Someone who records this traffic today could decrypt it later with a large quantum computer. The site owner can enable X25519MLKEM768 on the server or CDN. It needs TLS 1.3, and servers built with OpenSSL 3.5 or later offer it by default.",
+    },
+    {
+      q: "Does the website check store the hostname?",
+      a: "No. Our server receives the hostname, connects to it once on port 443 and sends back the result. It stores nothing and does not log the hostname. It does not connect to private or reserved addresses, such as a home or company network.",
+    },
+  ],
   browser: [
     {
       q: "How do I check if my browser uses post-quantum encryption?",
@@ -96,7 +114,7 @@ export const faqJsonLd = (faqs: Faq[]) => ({
   mainEntity: faqs.map((f) => ({ "@type": "Question", name: f.q, acceptedAnswer: { "@type": "Answer", text: f.a } })),
 });
 
-/** One row per check. Algorithm lists come from src/lib/{assess,openpgp,dnssec,browser}.ts. */
+/** One row per check. Algorithm lists come from src/lib/{assess,openpgp,dnssec,browser,tls/assess}.ts. */
 export const ALGORITHM_ROWS = [
   {
     check: "SSH keys on GitHub and GitLab.com",
@@ -115,6 +133,12 @@ export const ALGORITHM_ROWS = [
     href: "/check/domain/",
     vulnerable: "RSA, ECDSA, Ed25519, Ed448",
     postQuantum: "No standard yet. ML-DSA-44 (FIPS 204) is in IANA's registry as algorithm 18, but it is experimental.",
+  },
+  {
+    check: "TLS key exchange and certificates of a website",
+    href: "/check/websites/",
+    vulnerable: "X25519, ECDHE, DHE and RSA key exchange; RSA, ECDSA and EdDSA certificates",
+    postQuantum: "X25519MLKEM768 for key exchange (FIPS 203). Public certificate authorities do not issue ML-DSA (FIPS 204) certificates yet.",
   },
   {
     check: "TLS key exchange of your browser",

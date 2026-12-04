@@ -2,7 +2,7 @@
 
 Check if your digital footprint is ready for quantum computers.
 
-The site reads public data about your online accounts, identifies the cryptographic algorithms in use, and tells you which ones a future quantum computer could break. Working checks: **GitHub** and **GitLab.com** (public SSH and GPG keys of any user), **email** (the PGP key published on keys.openpgp.org), **domains** (DNSSEC signing algorithms, via Google Public DNS), and **your browser** (whether its HTTPS connections use post-quantum key exchange, via Cloudflare Research's public test endpoint).
+The site reads public data about your online accounts, identifies the cryptographic algorithms in use, and tells you which ones a future quantum computer could break. Working checks: **GitHub** and **GitLab.com** (public SSH and GPG keys of any user), **email** (the PGP key published on keys.openpgp.org), **domains** (DNSSEC signing algorithms, via Google Public DNS), **websites** (TLS key exchange and certificate chain, from one connection by our server function), and **your browser** (whether its HTTPS connections use post-quantum key exchange, via Cloudflare Research's public test endpoint).
 
 Live site: https://amiquantumready.org
 
@@ -17,12 +17,12 @@ Live site: https://amiquantumready.org
 
 | Rating | Meaning | Examples |
 | --- | --- | --- |
-| High | Weak or deprecated today | DSA and Elgamal, RSA below 2048 bits (no longer approved by NIST for new signatures), DNSSEC algorithms that IANA says must not be used for signing |
-| Moderate | Not broken today; a large future quantum computer could break it | RSA 2048+, ECDSA, EdDSA (including security keys), ECDH, classical TLS key exchange |
-| Informational | Context, no action needed now | Unknown key types, expired or revoked keys, the older Kyber draft in TLS |
-| No findings | Nothing to rate, or post-quantum | Account has no public keys, PGP keys that are all post-quantum, ML-KEM key exchange in the browser |
+| High | Weak or deprecated today | DSA and Elgamal, RSA below 2048 bits (no longer approved by NIST for new signatures), DNSSEC algorithms that IANA says must not be used for signing, certificates signed with SHA-1 or MD5 (NIST SP 800-131A) |
+| Moderate | Not broken today; a large future quantum computer could break it | RSA 2048+, ECDSA, EdDSA (including security keys), ECDH, classical TLS key exchange (browser and websites), RSA, ECDSA and EdDSA website certificates |
+| Informational | Context, no action needed now | Unknown key types, expired or revoked keys, the older Kyber draft in TLS, a website on TLS 1.2, a website certificate that does not validate |
+| No findings | Nothing to rate, or post-quantum | Account has no public keys, PGP keys that are all post-quantum, ML-KEM key exchange in the browser or on a website |
 
-An account, domain or email address is rated by its weakest key.
+An account, domain, email address or website is rated by its weakest key or setting.
 
 Facts about each host (minimum RSA size, post-quantum key exchange, settings path) live in `src/lib/platforms.ts` with their sources. For example, RSA keys from 2048 to 3071 bits get an extra note on GitHub, which requires at least 3072 bits for new RSA keys (since October 14, 2026). Expired keys (GitLab) are listed but not rated.
 
@@ -80,12 +80,14 @@ src/
     net/guard.ts        Server only: public-address check and DNS resolution (SSRF guard)
     net/connect.ts      Server only: TLS and TCP connections to a vetted address, deadline, byte cap
     net/handler.ts      Server only: request handling shared by the endpoints
-    tls/check.ts        Server only: website TLS check
+    tls/assess.ts       TLS facts shape and website ratings (also safe in the browser)
+    tls/cert.ts         Server only: certificate chain to plain JSON
+    tls/check.ts        Server only: website TLS check (one connection)
     ssh/server.ts       Server only: SSH server check
   scripts/              Browser code that runs a check and renders its report
     ui.ts               Shared report building blocks
     account-report.ts   GitHub and GitLab (SSH and GPG keys)
-    email-report.ts, domain-report.ts, browser-report.ts
+    email-report.ts, domain-report.ts, browser-report.ts, tls-report.ts
   components/           AccountCheck (page shared by code hosts), SearchForm,
                         ServiceCard, FaqSection, Notice, Logo
   pages/check/<id>.astro       One page per available check
@@ -94,7 +96,7 @@ src/
   pages/privacy.astro          Privacy policy. Update it when the site sends data anywhere new.
   layouts/Layout.astro         Shared layout, SEO tags, header menu, Vercel Web Analytics and its URL filter
 test/                   Vitest tests. Fixtures come from real tools (ssh-keygen,
-                        GnuPG 2.5) and real DNS answers.
+                        GnuPG 2.5), real DNS answers and real TLS chains.
 scripts/indexnow.mjs    Sends the sitemap URLs to IndexNow
 scripts/preview.mjs     Serves the static build locally
 design/                 Source for public/og-image.png (the link preview image)

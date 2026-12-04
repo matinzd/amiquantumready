@@ -82,10 +82,10 @@ export const SERVICES: Service[] = [
     id: "websites",
     name: "Websites (TLS)",
     description: "Check a website's HTTPS key exchange and certificate.",
-    status: "coming-soon",
-    inputLabel: "Domain",
+    status: "available",
+    inputLabel: "Hostname",
     placeholder: "example.com",
-    checks: ["TLS key exchange (hybrid post-quantum support)", "Certificate key types, sizes and signature algorithms", "Protocol versions"],
+    checks: ["The TLS key exchange the server chooses, and whether it is post-quantum", "Key types, sizes and signature algorithms of the certificate chain", "TLS version and cipher suite"],
     icon: "M7 11V8a5 5 0 0 1 10 0v3M6 11h12a1 1 0 0 1 1 1v8a1 1 0 0 1-1 1H6a1 1 0 0 1-1-1v-8a1 1 0 0 1 1-1Zm6 4v2",
   },
   {
