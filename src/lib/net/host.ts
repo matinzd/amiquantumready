@@ -50,3 +50,30 @@ export function normalizeHost(input: string): string | null {
   // A single label (localhost, intranet) is never a public name.
   return labels.length >= 2 ? host : null;
 }
+
+export const RATE_LIMITED_MESSAGE = "Too many checks from your network. Wait a minute, then try again.";
+
+const KINDS = new Set<string>(["invalid", "not-found", "blocked", "timeout", "refused", "network", "internal"]);
+
+/** What a check endpoint answered: the result, or an error the page can explain. */
+export type CheckResponse<T> =
+  | { result: T }
+  | { kind: NetErrorKind | "rate-limited" | "unknown"; message: string | null };
+
+/**
+ * Reads a response from /api/tls/ or /api/ssh/. A 429 comes from Vercel's
+ * firewall rate limit, not from our handler, and other platform errors (for
+ * example a gateway timeout page) are not our JSON, so neither may parse.
+ */
+export async function readCheckResponse<T>(res: Response): Promise<CheckResponse<T>> {
+  if (res.status === 429) return { kind: "rate-limited", message: RATE_LIMITED_MESSAGE };
+  const body: unknown = await res.json().catch(() => null);
+  if (body && typeof body === "object") {
+    if (res.ok && "result" in body) return { result: (body as { result: T }).result };
+    const error = (body as { error?: { kind?: unknown; message?: unknown } }).error;
+    if (error && typeof error.kind === "string" && KINDS.has(error.kind)) {
+      return { kind: error.kind as NetErrorKind, message: typeof error.message === "string" ? error.message : null };
+    }
+  }
+  return { kind: "unknown", message: null };
+}

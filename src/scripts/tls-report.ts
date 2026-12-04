@@ -2,7 +2,7 @@
 // renders the report.
 
 import { SEVERITY_LABEL, type Severity } from "../lib/assess";
-import { normalizeHost, type NetErrorKind } from "../lib/net/host";
+import { normalizeHost, readCheckResponse, RATE_LIMITED_MESSAGE, type NetErrorKind } from "../lib/net/host";
 import {
   assessCert,
   buildTlsReport,
@@ -135,11 +135,11 @@ async function check(host: string): Promise<TlsFacts> {
   } catch {
     throw new CheckError("Could not reach our server. Check your connection and try again.");
   }
-  // A platform error page (for example a gateway timeout) is not JSON.
-  const body = (await res.json().catch(() => null)) as { result?: TlsFacts; error?: { kind: NetErrorKind; message: string } } | null;
-  if (body?.result) return body.result;
-  if (body?.error) throw new CheckError(ERRORS[body.error.kind] ?? body.error.message);
-  throw new CheckError(GENERIC);
+  const out = await readCheckResponse<TlsFacts>(res);
+  if ("result" in out) return out.result;
+  if (out.kind === "rate-limited") throw new CheckError(RATE_LIMITED_MESSAGE);
+  if (out.kind === "unknown") throw new CheckError(GENERIC);
+  throw new CheckError(ERRORS[out.kind] ?? out.message ?? GENERIC);
 }
 
 async function run(raw: string, stale: () => boolean) {

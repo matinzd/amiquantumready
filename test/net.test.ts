@@ -1,6 +1,6 @@
 import { createServer, connect as tcpConnect, type AddressInfo } from "node:net";
 import { describe, expect, it } from "vitest";
-import { normalizeHost, NetError } from "../src/lib/net/host";
+import { normalizeHost, NetError, readCheckResponse, RATE_LIMITED_MESSAGE } from "../src/lib/net/host";
 import { isPublicAddress, resolveDns, vet, type Resolve } from "../src/lib/net/guard";
 import { abortable, noIpv6, readUntil, toNetError } from "../src/lib/net/connect";
 import { handle, notAllowed } from "../src/lib/net/handler";
@@ -297,5 +297,34 @@ describe("resolveDns", () => {
     const signal = new AbortController().signal;
     await vet("example.com", async (_host, s) => (seen.push(s), { v4: ["93.184.215.14"], v6: [] }), signal);
     expect(seen).toEqual([signal]);
+  });
+});
+
+describe("readCheckResponse", () => {
+  const json = (status: number, body: unknown) => new Response(JSON.stringify(body), { status, headers: { "Content-Type": "application/json" } });
+
+  it("returns the result", async () => {
+    expect(await readCheckResponse(json(200, { result: { a: 1 } }))).toEqual({ result: { a: 1 } });
+  });
+
+  it("returns our error kind and message", async () => {
+    expect(await readCheckResponse(json(403, { error: { kind: "blocked", message: "No." } }))).toEqual({ kind: "blocked", message: "No." });
+  });
+
+  it.each([
+    ["Vercel's JSON", json(429, { error: { code: "429", message: "Rate limited" } })],
+    ["an HTML page", new Response("<html>Too Many Requests</html>", { status: 429, headers: { "Content-Type": "text/html" } })],
+    ["an empty body", new Response(null, { status: 429 })],
+  ])("explains a 429 with %s", async (_, res) => {
+    expect(await readCheckResponse(res)).toEqual({ kind: "rate-limited", message: RATE_LIMITED_MESSAGE });
+  });
+
+  it.each([
+    ["an HTML error page", new Response("<html>Gateway Timeout</html>", { status: 504 })],
+    ["an error with an unknown kind", json(500, { error: { kind: "FUNCTION_INVOCATION_FAILED" } })],
+    ["JSON that is not an object", json(502, "oops")],
+    ["a result with an error status", json(500, { result: { a: 1 } })],
+  ])("never crashes on %s", async (_, res) => {
+    expect(await readCheckResponse(res)).toEqual({ kind: "unknown", message: null });
   });
 });

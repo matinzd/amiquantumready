@@ -89,7 +89,7 @@ export const FAQS = {
     },
     {
       q: "Why can the website check not reach a site?",
-      a: "The check only connects to port 443, and only to public addresses. A host with only IPv6 addresses cannot be checked yet, because our server cannot reach IPv6. When a host has both, the check uses IPv4.",
+      a: "The check only connects to port 443, and only to public addresses. A host with only IPv6 addresses cannot be checked yet, because our server cannot reach IPv6. When a host has both, the check uses IPv4. The website and SSH server checks together allow 20 checks per minute from one IP address; after that, wait a minute.",
     },
     {
       q: "Does the website check store the hostname?",
@@ -119,7 +119,7 @@ export const FAQS = {
     },
     {
       q: "Why does the check fail for my server?",
-      a: "The check only connects to port 22, and only to public addresses. A server on another port, behind a firewall, or on a private network cannot be checked. A host with only IPv6 addresses cannot be checked yet, because our server cannot reach IPv6. When a host has both, the check uses IPv4.",
+      a: "The check only connects to port 22, and only to public addresses. A server on another port, behind a firewall, or on a private network cannot be checked. A host with only IPv6 addresses cannot be checked yet, because our server cannot reach IPv6. When a host has both, the check uses IPv4. The website and SSH server checks together allow 20 checks per minute from one IP address; after that, wait a minute.",
     },
   ],
   browser: [

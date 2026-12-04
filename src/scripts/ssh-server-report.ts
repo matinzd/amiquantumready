@@ -1,7 +1,7 @@
 // Runs the SSH server check for #q=<host> through POST /api/ssh/ and renders the report.
 
 import { SEVERITY_LABEL, type Severity } from "../lib/assess";
-import { normalizeHost, type NetErrorKind } from "../lib/net/host";
+import { normalizeHost, readCheckResponse, RATE_LIMITED_MESSAGE, type NetErrorKind } from "../lib/net/host";
 import { buildSshServerReport, rateCipher, rateHostKey, rateKex, rateMac, type Mark, type Rated, type SshServerReport } from "../lib/ssh/rating";
 import type { SshServerResult } from "../lib/ssh/server";
 import { SITE } from "../config/site";
@@ -142,10 +142,11 @@ async function check(host: string): Promise<SshServerResult> {
   } catch {
     throw new CheckError("Could not reach our server. Check your connection and try again.");
   }
-  const body = (await res.json().catch(() => null)) as { result?: SshServerResult; error?: { kind: NetErrorKind; message: string } } | null;
-  if (body?.result) return body.result;
-  const e = body?.error;
-  throw new CheckError((e && (ERRORS[e.kind] ?? (e.kind === "internal" ? FALLBACK : e.message))) || FALLBACK);
+  const out = await readCheckResponse<SshServerResult>(res);
+  if ("result" in out) return out.result;
+  if (out.kind === "rate-limited") throw new CheckError(RATE_LIMITED_MESSAGE);
+  if (out.kind === "unknown" || out.kind === "internal") throw new CheckError(FALLBACK);
+  throw new CheckError(ERRORS[out.kind] ?? out.message ?? FALLBACK);
 }
 
 async function run(raw: string, stale: () => boolean) {
