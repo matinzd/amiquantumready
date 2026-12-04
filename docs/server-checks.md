@@ -15,11 +15,12 @@ The website (TLS) and SSH server checks run on a Vercel Function, because browse
 | --- | --- | --- |
 | Requests to internal addresses (SSRF) | Every A and AAAA answer is checked against the IANA special-purpose registries and multicast. IPv6 allows only `2000::/3`. NAT64 `64:ff9b::/96` is checked by its embedded IPv4 address. The function then connects to the checked IP, not to the name, so DNS cannot change between the check and the connection. | `src/lib/net/guard.ts` |
 | Port scanning | Fixed ports: 443 for TLS and 22 for SSH. The request cannot choose a port. | `src/lib/net/connect.ts` |
-| Slow or large answers | One 8 s deadline for DNS, connect, handshake and reads. SSH reads stop at 64 KiB. OpenSSL limits the TLS certificate list. | `src/lib/net/` |
+| Slow or large answers | One 8 s deadline for DNS, connect, handshake and reads. DNS queries are cancelled when it passes. SSH reads stop at 64 KiB. The TLS check has no byte cap of its own: OpenSSL's certificate-list limit (100 kB by default) bounds the handshake, and a larger list fails with "The server sent a certificate list larger than our TLS library accepts (100 kB), so the check stopped." | `src/lib/net/`, `src/lib/tls/check.ts` |
 | Hostname in logs | The host is sent only in the POST body, never in the URL. The code logs nothing and error messages never contain the host. | `src/lib/net/handler.ts` |
+| Hostname in page URLs and Referer | Check pages keep the value in the fragment (`#q=`), which browsers never send. An old `?q=` link still reaches Vercel once; the page then moves the value to the fragment with `history.replaceState`. The two endpoint fetches use `referrerPolicy: "no-referrer"`. | `src/scripts/ui.ts`, `src/components/SearchForm.astro` |
 | Request floods | Vercel Firewall rate limit, see below. | Vercel project settings |
 
-Known limit: Vercel Functions have no IPv6 egress. A host with only IPv6 addresses cannot be checked (tested on 2026-12-04 with `ipv6.google.com`).
+Known limit: Vercel Functions have no IPv6 egress. A host with only IPv6 addresses cannot be checked (tested on 2026-12-04 with `ipv6.google.com`). When the only target is IPv6 and the socket reports no route (`ENETUNREACH`, `EHOSTUNREACH`, `EADDRNOTAVAIL` or `EAFNOSUPPORT`), the endpoints answer 502 `network` with "This host has only IPv6 addresses, and our server cannot reach IPv6 yet." (`src/lib/net/connect.ts`). Other error codes keep the generic "The connection failed or closed early."
 
 ## Vercel Firewall rate limit
 
@@ -34,6 +35,8 @@ Added and published on 2026-12-04 with the project owner's approval.
 | Applies to | production and preview deployments |
 
 Counters are per region, so a client that reaches several regions can send a little more.
+
+The 429 comes from Vercel, not from our handler, so its body may not be our JSON. The pages read every endpoint response through `readCheckResponse` (`src/lib/net/host.ts`) and show "Too many checks from your network. Wait a minute, then try again." for any 429. A body that is not our JSON shows the generic error.
 
 Commands used (run from a directory linked to the project):
 
@@ -102,5 +105,5 @@ done'
 | `GET /api/tls/` | 405 with `Allow: POST` and `Cache-Control: no-store` |
 | `text/plain` body | 415 |
 | `POST /api/tls` (no slash) | 308 to `/api/tls/` |
-| `ipv6.google.com` (IPv6 only) | 502: no IPv6 egress |
+| `ipv6.google.com` (IPv6 only) | 502: no IPv6 egress. Tested before the IPv6 message was added; retest to confirm which message the preview shows |
 | 25 requests in a row | 20 answered, then 429 |
