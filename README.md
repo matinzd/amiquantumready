@@ -9,7 +9,7 @@ Live site: https://amiquantumready.org
 ## Principles
 
 - No accounts, no OAuth, no database, no cookies. Page views are counted with cookieless Vercel Web Analytics, and the checked username or domain is removed before anything is sent (see `src/pages/privacy.astro`).
-- Scans run in the visitor's browser against public APIs. No server sees or stores results.
+- Most checks run in the visitor's browser against public APIs, and no server of ours sees them. The website and SSH server checks run on a server function, because browsers cannot open raw TLS or SSH connections. That function receives only the hostname, connects to it once, returns the result, stores nothing and does not log the hostname.
 - Only real data. If a scan fails, no report is shown.
 - "Quantum-vulnerable" is never presented as "broken", and no account is ever called quantum-safe.
 
@@ -28,15 +28,32 @@ Facts about each host (minimum RSA size, post-quantum key exchange, settings pat
 
 ## Development
 
-Requires Node.js 22.23.4 or later.
+Requires Node.js 24 (`engines` in `package.json`; Vercel uses the same version for the server function).
 
 ```sh
 npm install
-npm run dev     # http://localhost:4321
+npm run dev     # http://localhost:4321, pages and the /api/ endpoints
 npm test        # unit tests (parsers, ratings, API clients with mocked fetch)
 npm run check   # type check
-npm run build   # static site in dist/
+npm run build   # static site in dist/client/, Vercel output in .vercel/output/
+npm run preview # serves dist/client/ (pages only; `astro preview` does not support the Vercel adapter)
 ```
+
+To try an endpoint, run `npm run dev` and send the hostname in a JSON body. The URL needs the trailing slash:
+
+```sh
+curl -X POST -H 'Content-Type: application/json' -d '{"host":"example.com"}' http://localhost:4321/api/tls/
+```
+
+## Server checks and SSRF protection
+
+The website (`/api/tls/`) and SSH server (`/api/ssh/`) checks connect from our server to a host the visitor names. So that nobody can use them to reach private networks, `src/lib/net/` does this for each request:
+
+- Accepts only a bare hostname or a public IP address: no scheme, port, path or user info. IPv4 shorthand such as `0x7f.1` is turned into its dotted form before the check.
+- Resolves A and AAAA records and refuses the host if any address is private, loopback, link-local, CGNAT, multicast, reserved, documentation, benchmarking or cloud metadata. IPv4 ranges come from the IANA special-purpose registry. IPv6 allows only global unicast (`2000::/3`) and blocks the special ranges in it, including 6to4, Teredo and NAT64.
+- Connects to the vetted address, not the name again, so a second DNS answer cannot change the target. The ports are fixed: 443 for TLS and 22 for SSH.
+- Stops after 8 seconds in total and after 64 KiB read.
+- Takes the hostname only in a POST body, never logs it, and never puts it in error messages.
 
 ## Project layout
 
@@ -59,6 +76,12 @@ src/
     dns.ts              DNS-over-HTTPS lookups (Google Public DNS) and zone walk
     dnssec.ts           DNSKEY parser and DNSSEC ratings
     browser.ts          Cloudflare Research trace endpoint and key exchange rating
+    net/host.ts         Hostname input and error kinds for server checks (also safe in the browser)
+    net/guard.ts        Server only: public-address check and DNS resolution (SSRF guard)
+    net/connect.ts      Server only: TLS and TCP connections to a vetted address, deadline, byte cap
+    net/handler.ts      Server only: request handling shared by the endpoints
+    tls/check.ts        Server only: website TLS check
+    ssh/server.ts       Server only: SSH server check
   scripts/              Browser code that runs a check and renders its report
     ui.ts               Shared report building blocks
     account-report.ts   GitHub and GitLab (SSH and GPG keys)
@@ -67,11 +90,13 @@ src/
                         ServiceCard, FaqSection, Notice, Logo
   pages/check/<id>.astro       One page per available check
   pages/check/[service].astro  "Coming soon" page for every other service
+  pages/api/tls.ts, ssh.ts     The only on-demand routes: POST endpoints for the server checks
   pages/privacy.astro          Privacy policy. Update it when the site sends data anywhere new.
   layouts/Layout.astro         Shared layout, SEO tags, header menu, Vercel Web Analytics and its URL filter
 test/                   Vitest tests. Fixtures come from real tools (ssh-keygen,
                         GnuPG 2.5) and real DNS answers.
 scripts/indexnow.mjs    Sends the sitemap URLs to IndexNow
+scripts/preview.mjs     Serves the static build locally
 design/                 Source for public/og-image.png (the link preview image)
 ```
 
@@ -94,7 +119,7 @@ The name and domain appear in several places:
 
 ## Deployment and search engines
 
-- The site is static (output in `dist/`) and runs on Vercel, which deploys every push to `main`.
+- The pages are static (output in `dist/client/`) and run on Vercel, which deploys every push to `main`. The two endpoints in `src/pages/api/` run as one Vercel function (`export const prerender = false`).
 - Vercel Web Analytics counts page views without cookies. It is turned on in the Vercel dashboard and loaded by `<Analytics />` in `src/layouts/Layout.astro`. A `beforeSend` filter removes the query string, so the checked username or domain never reaches Vercel. The same filter sends nothing when the visitor opted out on `/privacy/` (`localStorage["analytics-opt-out"]`) or the browser sends Global Privacy Control. Don't add custom events that carry personal data.
 - Submit `https://amiquantumready.org/sitemap-index.xml` in Google Search Console and Bing Webmaster Tools.
 - IndexNow (Bing, Yandex, Naver and others) is notified automatically: `.github/workflows/indexnow.yml` runs `npm run indexnow` when Vercel reports a successful deploy of `main`. You can also run it from the Actions tab, or locally with `npm run indexnow` (`-- --dry-run` shows what it sends). The key file is `public/<key>.txt`.

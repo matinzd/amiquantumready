@@ -41,7 +41,7 @@ export const FAQS = {
     },
     {
       q: "Are my checks private?",
-      a: "Scans run in your browser. Your browser asks the public service directly (GitHub, GitLab, Google Public DNS, keys.openpgp.org or Cloudflare), so that service sees the username, domain or email address you check. We have no server that sees or stores the results.",
+      a: "Most checks run in your browser. Your browser asks the public service directly (GitHub, GitLab, Google Public DNS, keys.openpgp.org or Cloudflare), so that service sees the username, domain or email address you check, and our server does not. The website and SSH server checks run on our server, because browsers cannot open TLS or SSH connections. Our server receives only the hostname, connects to it once and sends back the result. It stores nothing and does not log the hostname.",
     },
   ],
   github: accountFaqs(GITHUB),
