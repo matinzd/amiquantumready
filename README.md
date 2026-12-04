@@ -17,7 +17,7 @@ Live site: https://amiquantumready.org
 
 | Rating | Meaning | Examples |
 | --- | --- | --- |
-| High | Weak or deprecated today | DSA and Elgamal, RSA below 2048 bits (no longer approved by NIST for new signatures), DNSSEC algorithms that IANA says must not be used for signing, certificates signed with SHA-1 or MD5 (NIST SP 800-131A), an SSH server list (key exchange, host key, cipher or MAC) that offers only weak algorithms (see below) |
+| High | Weak or deprecated today | DSA and Elgamal, RSA below 2048 bits (no longer approved by NIST for new signatures), DNSSEC algorithms that IANA says must not be used for signing, certificates signed with SHA-1 (NIST SP 800-131A) or MD5 (RFC 6151), an SSH server list (key exchange, host key, cipher or MAC) that offers only weak algorithms (see below) |
 | Moderate | Not broken today; a large future quantum computer could break it | RSA 2048+, ECDSA, EdDSA (including security keys), ECDH, classical TLS key exchange (browser and websites), RSA, ECDSA and EdDSA website certificates, an SSH server with only classical key exchange, classical SSH host key algorithms |
 | Informational | Context, no action needed now | Unknown key types or algorithm names, expired or revoked keys, the older Kyber draft in TLS, a website on TLS 1.2, a website certificate that does not validate, legacy SSH algorithms offered next to current ones |
 | No findings | Nothing to rate, or post-quantum | Account has no public keys, PGP keys that are all post-quantum, ML-KEM key exchange in the browser or on a website, post-quantum hybrid key exchange on an SSH server |

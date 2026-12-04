@@ -278,6 +278,20 @@ describe("Node.js default TLS client", () => {
     expect(await handshake({}, { servername: "example.com", ca: cert })).toMatchObject({ authorizationError: "ERR_TLS_CERT_ALTNAME_INVALID" });
   });
 
+  it("reports an RSA-1024 leaf as UNSPECIFIED, and the report names the reason", async () => {
+    execFileSync("openssl", ["req", "-x509", "-newkey", "rsa:1024", "-nodes", "-keyout", join(tmp, "rsa1024-key.pem"), "-out", join(tmp, "rsa1024.pem"), "-days", "1", "-subj", "/CN=localhost"], { stdio: "ignore" });
+    const weak = readFileSync(join(tmp, "rsa1024.pem"));
+    const info = await handshake(
+      { key: readFileSync(join(tmp, "rsa1024-key.pem")), cert: weak, ciphers: "DEFAULT@SECLEVEL=0" },
+      { servername: "localhost", ca: weak },
+    );
+    expect(info.authorizationError).toBe("UNSPECIFIED");
+    const report = buildTlsReport({ ...facts("amazon.com"), authorized: false, authorizationError: "UNSPECIFIED" });
+    const trust = report.findings.find((f) => f.title === "Certificate not trusted")!;
+    expect(trust.detail).toMatch(/reject as too weak/);
+    expect(trust.detail).not.toMatch(/UNSPECIFIED/);
+  });
+
   it("refuses TLS 1.1, and handshakeError explains it", async () => {
     const error = await handshake({ minVersion: "TLSv1", maxVersion: "TLSv1.1", ciphers: "DEFAULT@SECLEVEL=0" }).catch((e) => e);
     expect((handshakeError(toNetError(error)) as NetError).message).toContain("TLS 1.1 or older");

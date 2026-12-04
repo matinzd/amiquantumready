@@ -3,8 +3,12 @@
 //
 // Sources for High ratings:
 //   RFC 8996 deprecates TLS 1.0 and 1.1 (Node.js does not connect with them).
-//   NIST SP 800-131A: RSA below 2048 bits, SHA-1 and MD5 signatures, and DSA
-//   are not approved for new signatures (DSA also: FIPS 186-5).
+//   NIST SP 800-131A: RSA below 2048 bits, SHA-1 signatures and DSA are not
+//   approved for new signatures (DSA also: FIPS 186-5). The CA/Browser Forum
+//   Baseline Requirements (section 6.1.5) require RSA keys of at least 2048
+//   bits in publicly trusted certificates. NIST never approved MD5; RFC 6151
+//   says MD5 "is no longer acceptable where collision resistance is required
+//   such as digital signatures".
 
 import type { Finding, Severity } from "../assess";
 
@@ -94,7 +98,8 @@ export function assessCert(c: CertInfo): { severity: Severity; summary: string }
   const sig = SIGNATURES[c.signatureOid];
   if (isRsa(c) && (c.keyBits ?? 0) < 2048)
     return { severity: "high", summary: "RSA below 2048 bits is deprecated: NIST no longer approves it for new signatures." };
-  if (sig?.weak) return { severity: "high", summary: `Signed with ${sig.weak}, which NIST no longer approves for signatures.` };
+  if (sig?.weak === "MD5") return { severity: "high", summary: "Signed with MD5, which RFC 6151 says is not acceptable for digital signatures." };
+  if (sig?.weak) return { severity: "high", summary: "Signed with SHA-1, which NIST no longer approves for signatures." };
   if (c.keyType === "dsa") return { severity: "high", summary: "DSA is deprecated: NIST no longer approves it for new signatures." };
   const keyPq = isPqKey(c.keyType);
   if ((!keyPq && !CLASSICAL_KEYS.has(c.keyType)) || !sig)
@@ -130,6 +135,11 @@ const TRUST_REASONS: Record<string, string> = {
   UNABLE_TO_GET_ISSUER_CERT_LOCALLY: "The chain does not lead to a trusted root certificate. The server may not send its intermediate certificates.",
   UNABLE_TO_VERIFY_LEAF_SIGNATURE: "The chain does not lead to a trusted root certificate. The server may not send its intermediate certificates.",
   ERR_TLS_CERT_ALTNAME_INVALID: "The certificate is not valid for this hostname.",
+  // Node.js reports "UNSPECIFIED" for OpenSSL errors it has no name for. The
+  // usual cause is OpenSSL's security level, for example an RSA-1024 leaf
+  // (test/tls.test.ts checks this).
+  UNSPECIFIED:
+    "The certificate uses a key or signature that current TLS libraries reject as too weak, for example RSA below 2048 bits.",
 };
 
 export interface TlsReport {
@@ -209,7 +219,8 @@ export function buildTlsReport(f: TlsFacts): TlsReport {
     findings.push({
       severity: "high",
       title: "RSA keys below 2048 bits",
-      detail: "NIST no longer approves RSA keys below 2048 bits for new signatures (SP 800-131A). Browsers reject them.",
+      detail:
+        "NIST no longer approves RSA keys below 2048 bits for new signatures (SP 800-131A), and the CA/Browser Forum Baseline Requirements require at least 2048 bits for publicly trusted certificates.",
       count: shortRsa,
     });
   }
@@ -217,7 +228,7 @@ export function buildTlsReport(f: TlsFacts): TlsReport {
     findings.push({
       severity: "high",
       title: "Certificates signed with SHA-1 or MD5",
-      detail: `${weakSig === 1 ? "One certificate in the chain is" : `${weakSig} certificates in the chain are`} signed with SHA-1 or MD5. NIST no longer approves them for signatures (SP 800-131A), and attackers can create collisions for both today. Browsers reject such certificates.`,
+      detail: `${weakSig === 1 ? "One certificate in the chain is" : `${weakSig} certificates in the chain are`} signed with SHA-1 or MD5. NIST no longer approves SHA-1 for signatures (SP 800-131A). MD5 was never approved, and RFC 6151 says it is not acceptable for digital signatures. Attackers can create collisions for both today. Browsers reject such certificates.`,
       count: 0,
     });
   }
