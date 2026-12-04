@@ -44,7 +44,7 @@ function sshResult(host: string, identification: string): SshServerResult {
 
 export const SSH_GITHUB = sshResult("github.com", "SSH-2.0-91c8027f");
 
-/** Not captured: the default lists of an OpenSSH 7.4 server (as on CentOS 7) with RSA, ECDSA and Ed25519 host keys, per sshd_config(5) of that release. */
+/** Synthetic, not captured: modelled on the default lists of an OpenSSH 7.4 server with RSA, ECDSA and Ed25519 host keys. */
 export const SSH_OPENSSH_74: SshServerResult = {
   software: "OpenSSH_7.4",
   protocol: "2.0",
@@ -66,8 +66,8 @@ export const SSH_OPENSSH_74: SshServerResult = {
   compression: ["none", "zlib@openssh.com"],
 };
 
-/** A server that offers only ssh-rsa (SHA-1) and ssh-dss host keys. */
-export const SSH_WEAK_HOST_KEYS: SshServerResult = { ...SSH_OPENSSH_74, software: "OpenSSH_6.6.1p1", hostKey: ["ssh-rsa", "ssh-dss"] };
+/** Synthetic: the OpenSSH 7.4 lists, but only ssh-rsa (SHA-1) and ssh-dss host keys. */
+export const SSH_WEAK_HOST_KEYS: SshServerResult = { ...SSH_OPENSSH_74, hostKey: ["ssh-rsa", "ssh-dss"] };
 
 // GitHub and GitLab: real keys from test/fixtures, in the API response shapes.
 export const SSH_ED25519 = read("ed25519-256.pub").toString().trim();
