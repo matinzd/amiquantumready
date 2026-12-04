@@ -90,6 +90,8 @@ The website (`/api/tls/`) and SSH server (`/api/ssh/`) checks connect from our s
 - Stops after 8 seconds in total (DNS, connection and reading). The SSH check reads at most 64 KiB. The TLS check has no byte cap of its own: OpenSSL's limit on the certificate list the server sends (100 kB by default) bounds the handshake.
 - Takes the hostname only in a POST body, never logs it, and never puts it in error messages.
 
+Setup, the Vercel Firewall rate limit (20 requests per minute per IP on `/api/`), the commands used and the preview tests are in [`docs/server-checks.md`](docs/server-checks.md).
+
 ## Project layout
 
 ```
