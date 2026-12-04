@@ -14,16 +14,38 @@ interface Props {
   description?: string;
   /** Keep thin pages (placeholders, 404) out of search results. */
   noindex?: boolean;
+  /** Omit `<link rel="canonical">` and `og:url` (for error pages like 404). */
+  omitCanonical?: boolean;
+  /** Open Graph type (`article` for individual news pages). */
+  ogType?: "website" | "article";
+  /** ISO 8601 date (`YYYY-MM-DD`) when `ogType="article"`. */
+  publishedTime?: string;
+  /** ISO 8601 date (`YYYY-MM-DD`) when `ogType="article"`. */
+  modifiedTime?: string;
+  /** Category/section label when `ogType="article"`. */
+  section?: string;
   /** Structured data (schema.org) for this page. */
   jsonLd?: Record<string, unknown>;
 }
-const { title, description = SITE.description, noindex = false, jsonLd } = Astro.props;
+const {
+  title,
+  description = SITE.description,
+  noindex = false,
+  omitCanonical = false,
+  ogType = "website",
+  publishedTime,
+  modifiedTime,
+  section,
+  jsonLd,
+} = Astro.props;
 const ogImage = new URL("/og-image.png", Astro.site);
+const ogImageAlt = `${SITE.name} ${SITE.tagline}`;
 const canonical = new URL(Astro.url.pathname, Astro.site);
 const checks = SERVICES.filter((s) => s.status === "available");
 const navLinks = [
   { href: "/#services", label: "Services" },
   { href: "/#quantum", label: "Why it matters" },
+  { href: "/news/", label: "News" },
   { href: "/#stay-informed", label: "Stay informed" },
 ];
 const fullTitle = title ? `${title} · ${SITE.name}` : `${SITE.name} · Free post-quantum readiness check`;
@@ -35,27 +57,38 @@ const fullTitle = title ? `${title} · ${SITE.name}` : `${SITE.name} · Free pos
     <meta charset="utf-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1" />
     <meta name="description" content={description} />
+    <meta
+      name="robots"
+      content={noindex ? "noindex, follow" : "index, follow, max-snippet:-1, max-image-preview:large, max-video-preview:-1"}
+    />
+    <link rel="icon" href="/favicon.ico" sizes="32x32" />
     <link rel="icon" type="image/svg+xml" href="/favicon.svg" />
+    <link rel="icon" type="image/png" href="/icon-192.png" sizes="192x192" />
     <link rel="apple-touch-icon" href="/apple-touch-icon.png" />
-    <link rel="canonical" href={canonical} />
-    <meta property="og:type" content="website" />
+    {!omitCanonical && <link rel="canonical" href={canonical} />}
+    <meta property="og:type" content={ogType} />
     <meta property="og:site_name" content={SITE.name} />
     <meta property="og:title" content={fullTitle} />
     <meta property="og:description" content={description} />
-    <meta property="og:url" content={canonical} />
+    {!omitCanonical && <meta property="og:url" content={canonical} />}
     <meta property="og:image" content={ogImage} />
+    <meta property="og:image:type" content="image/png" />
     <meta property="og:image:width" content="1200" />
     <meta property="og:image:height" content="630" />
-    <meta property="og:image:alt" content={`${SITE.name} ${SITE.tagline}`} />
+    <meta property="og:image:alt" content={ogImageAlt} />
     <meta property="og:locale" content="en_US" />
+    {ogType === "article" && publishedTime && <meta property="article:published_time" content={publishedTime} />}
+    {ogType === "article" && modifiedTime && <meta property="article:modified_time" content={modifiedTime} />}
+    {ogType === "article" && section && <meta property="article:section" content={section} />}
     <meta name="twitter:card" content="summary_large_image" />
     <meta name="twitter:title" content={fullTitle} />
     <meta name="twitter:description" content={description} />
     <meta name="twitter:image" content={ogImage} />
+    <meta name="twitter:image:alt" content={ogImageAlt} />
     <meta name="theme-color" content="#0b1220" />
     <link rel="manifest" href="/site.webmanifest" />
     <link rel="sitemap" href="/sitemap-index.xml" />
-    {noindex && <meta name="robots" content="noindex, follow" />}
+    <link rel="alternate" type="application/rss+xml" title={`${SITE.name} — Post-quantum news`} href="/rss.xml" />
     {jsonLd && <script type="application/ld+json" set:html={JSON.stringify(jsonLd).replace(/</g, "\\u003c")} />}
     <title>{fullTitle}</title>
     <!-- Without scripts the mobile menu button cannot open anything, so hide it.
@@ -76,8 +109,14 @@ const fullTitle = title ? `${title} · ${SITE.name}` : `${SITE.name} · Free pos
     </script>
   </head>
   <body class="flex min-h-screen flex-col font-sans antialiased">
+    <a
+      href="#main-content"
+      class="sr-only focus:not-sr-only focus:fixed focus:left-4 focus:top-4 focus:z-[60] focus:rounded-lg focus:bg-white focus:px-4 focus:py-2 focus:text-sm focus:font-semibold focus:text-ink focus:shadow-lg"
+    >
+      Skip to main content
+    </a>
     <header class="sticky top-0 z-50 bg-ink/90 text-white backdrop-blur-md">
-      <nav class="mx-auto flex h-16 max-w-6xl items-center justify-between gap-4 px-4 sm:px-6">
+      <nav aria-label="Primary" class="mx-auto flex h-16 max-w-6xl items-center justify-between gap-4 px-4 sm:px-6">
         <a href="/" class="flex shrink-0 items-center gap-2 text-base font-bold tracking-tight sm:text-lg">
           <Logo size={32} class="rounded-lg ring-1 ring-white/15" />
           {SITE.name}
@@ -183,7 +222,7 @@ const fullTitle = title ? `${title} · ${SITE.name}` : `${SITE.name} · Free pos
       </script>
     </header>
 
-    <main class="flex-1">
+    <main id="main-content" class="flex-1">
       <slot />
     </main>
 
@@ -228,6 +267,11 @@ const fullTitle = title ? `${title} · ${SITE.name}` : `${SITE.name} · Free pos
           <p class="mt-3">
             Follow the <a href={CIRG.url} class="font-medium text-slate-900 underline underline-offset-2" rel="noopener">{CIRG.name}</a>{" "}
             for verified news on cryptanalysis.
+          </p>
+          <p class="mt-2 flex flex-wrap gap-x-3 gap-y-1">
+            <a href="/news/" class="transition-colors hover:text-slate-900 hover:underline">Post-quantum news</a>
+            <span aria-hidden="true" class="text-slate-300">·</span>
+            <a href="/rss.xml" class="transition-colors hover:text-slate-900 hover:underline">RSS feed</a>
           </p>
         </div>
       </div>

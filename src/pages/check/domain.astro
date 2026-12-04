@@ -1,20 +1,31 @@
 ---
 import Layout from "../../layouts/Layout.astro";
+import Breadcrumbs from "../../components/Breadcrumbs.astro";
 import FaqSection from "../../components/FaqSection.astro";
 import { FAQS, faqJsonLd } from "../../data/guide";
 import SearchForm from "../../components/SearchForm.astro";
 import { SERVICES } from "../../data/services";
+import { breadcrumbJsonLd, graphJsonLd, webApplicationJsonLd } from "../../lib/seo";
 
 const service = SERVICES.find((s) => s.id === "domain")!;
+const title = "Domain DNSSEC quantum check";
+const description =
+  "Free domain DNSSEC quantum check: inspect DNS signing algorithms, RSA key sizes, validation status, and what a future quantum computer could forge.";
+const crumbs = [
+  { name: "Home", path: "/" },
+  { name: "Domain DNSSEC check", path: "/check/domain/" },
+];
+const jsonLd = graphJsonLd(
+  webApplicationJsonLd({ name: title, path: "/check/domain/", description, featureList: service.checks }),
+  faqJsonLd(FAQS.domain),
+  breadcrumbJsonLd(crumbs),
+);
 ---
 
-<Layout
-  title="Domain DNSSEC quantum check"
-  description="Free check of a domain's DNSSEC: which algorithms sign its DNS records, RSA key sizes, whether DNSSEC validates, and what a future quantum computer could forge."
-  jsonLd={{ "@context": "https://schema.org", ...faqJsonLd(FAQS.domain) }}
->
+<Layout title={title} description={description} jsonLd={jsonLd}>
   <section class="bg-ink pb-14 pt-12 text-white">
     <div class="stagger mx-auto max-w-6xl px-4 text-center sm:px-6">
+      <Breadcrumbs items={crumbs} align="center" />
       <h1 class="text-3xl font-extrabold tracking-tight sm:text-4xl">Domain DNSSEC check</h1>
       <p class="mx-auto mt-3 max-w-2xl text-slate-300">
         Enter a domain. This free check looks up the keys that sign its DNS records (DNSSEC), identifies each
