@@ -5,7 +5,7 @@ import { describe, expect, it } from "vitest";
 import { NetError } from "../src/lib/net/host";
 import { GITHUB, GITLAB } from "../src/lib/platforms";
 import { parseKexinitPacket } from "../src/lib/ssh/kexinit";
-import { buildSshServerReport, rateHostKey, rateKex } from "../src/lib/ssh/rating";
+import { buildSshServerReport, rateCipher, rateHostKey, rateKex } from "../src/lib/ssh/rating";
 import { CLIENT_IDENTIFICATION, readServer, type SshServerResult } from "../src/lib/ssh/server";
 
 const capture = (host: string) => readFileSync(join(import.meta.dirname, "fixtures", "ssh-kexinit", `${host}.bin`));
@@ -105,6 +105,10 @@ describe("buildSshServerReport", () => {
     expect(cipher.detail).toMatch(/not a quantum issue/);
     expect(report.findings.find((f) => f.title === "Legacy MAC algorithms offered")?.severity).toBe("info");
     expect(buildSshServerReport({ ...base, macs: ["none"] }).overall).toBe("high");
+    const des = buildSshServerReport({ ...base, ciphers: ["aes128-ctr", "3des-cbc"] }).findings.find((f) => f.title === "Legacy ciphers offered")!;
+    expect(des.severity).toBe("info");
+    expect(des.detail).toMatch(/7\.4/);
+    expect(rateCipher("blowfish-cbc").severity).toBe("high");
     const ripemd = buildSshServerReport({ ...base, macs: ["hmac-ripemd160"] }).findings.find((f) => f.title === "Legacy MAC algorithms offered")!;
     expect(ripemd.detail).toMatch(/7\.6/);
     expect(ripemd.detail).not.toMatch(/MD5/);

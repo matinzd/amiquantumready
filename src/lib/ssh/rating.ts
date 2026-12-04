@@ -11,13 +11,18 @@
 //     diffie-hellman-group14-sha1 is "MAY" ("put at the end of the list"),
 //     so it is Informational.
 //   RFC 8332 section 1: "ssh-rsa" (RSA with SHA-1) and "ssh-dss" are "now
-//     considered deficient". OpenSSH 8.8 disabled RSA/SHA-1 signatures by
+//     considered deficient"; section 5.2: implementations "SHOULD start to
+//     disable 'ssh-rsa' in their default configurations". OpenSSH 8.8 disabled RSA/SHA-1 signatures by
 //     default ("SHA-1 ... is cryptographically broken"). OpenSSH 7.0 disabled
 //     ssh-dss by default, and OpenSSH 10.0 removed "the weak DSA signature
 //     algorithm".
 //   RFC 8758: arcfour, arcfour128 and arcfour256 "MUST NOT be used".
-//   OpenSSH 7.4: "64-bit block ciphers are not safe" (3des-cbc); OpenSSH 7.6
-//     removed the blowfish and CAST ciphers.
+//   OpenSSH 7.6 removed the blowfish and CAST ciphers (High, like DSA).
+//   OpenSSH 7.4 removed 3des-cbc from the client's default list ("64-bit block
+//     ciphers are not safe") but still supports it, and RFC 4253 lists it as
+//     REQUIRED, so 3des-cbc is Informational.
+// Rule: High needs a MUST NOT, SHOULD NOT or NOT RECOMMENDED in an RFC, or
+// removal from OpenSSH. Only disabled by default is Informational.
 //   RFC 4253 section 6.3 and 6.4: the "none" cipher and MAC are "NOT RECOMMENDED".
 //   OpenSSH 7.2 disabled "MD5-based and truncated HMAC algorithms" by default
 //     as legacy, and 7.6 removed hmac-ripemd160. No practical attack on HMAC
@@ -87,7 +92,7 @@ const SHA1_RSA_HOST_KEY = new Set(["ssh-rsa", "ssh-rsa-cert-v01@openssh.com"]);
 const DSA_HOST_KEY = new Set(["ssh-dss", "ssh-dss-cert-v01@openssh.com"]);
 
 const RC4_CIPHERS = new Set(["arcfour", "arcfour128", "arcfour256"]);
-const BLOCK64_CIPHERS = new Set(["3des-cbc", "blowfish-cbc", "cast128-cbc"]);
+const REMOVED_CIPHERS = new Set(["blowfish-cbc", "cast128-cbc"]);
 /** OpenSSH 7.2: "MD5-based and truncated HMAC algorithms" disabled by default. */
 const MD5_TRUNCATED_MACS = new Set(["hmac-md5", "hmac-md5-96", "hmac-sha1-96"].flatMap((n) => [n, `${n}-etm@openssh.com`]));
 /** OpenSSH 7.6: "remove support for the hmac-ripemd160 MAC". */
@@ -110,7 +115,8 @@ export function rateHostKey(name: string): Rated {
 }
 
 export function rateCipher(name: string): Rated {
-  if (RC4_CIPHERS.has(name) || BLOCK64_CIPHERS.has(name) || name === "none") return { name, mark: "legacy", severity: "high" };
+  if (RC4_CIPHERS.has(name) || REMOVED_CIPHERS.has(name) || name === "none") return { name, mark: "legacy", severity: "high" };
+  if (name === "3des-cbc") return { name, mark: "legacy", severity: "info" };
   return { name, mark: "ok", severity: null };
 }
 
@@ -203,7 +209,7 @@ export function buildSshServerReport(r: SshServerResult): SshServerReport {
     add(
       "high",
       "SHA-1 RSA signatures offered",
-      "This server offers `ssh-rsa`, which signs with SHA-1. RFC 8332 calls it deficient, and OpenSSH 8.8 turned it off by default because SHA-1 is broken. Modern clients use `rsa-sha2-256` or `rsa-sha2-512` with the same RSA key; only old clients pick `ssh-rsa`.",
+      "This server offers `ssh-rsa`, which signs with SHA-1. RFC 8332 calls it deficient and says implementations should start to turn it off by default; OpenSSH 8.8 did so because SHA-1 is broken. Modern clients use `rsa-sha2-256` or `rsa-sha2-512` with the same RSA key; only old clients pick `ssh-rsa`.",
     );
     recommendations.push("Remove `ssh-rsa` from the server's host key algorithms (`HostKeyAlgorithms` in OpenSSH). The RSA key stays usable with `rsa-sha2-256` and `rsa-sha2-512`.");
   }
@@ -223,10 +229,12 @@ export function buildSshServerReport(r: SshServerResult): SshServerReport {
   if (badCiphers.length > 0) {
     const why = [
       badCiphers.some((n) => RC4_CIPHERS.has(n)) && "RC4 (`arcfour`) must not be used in SSH (RFC 8758)",
-      badCiphers.some((n) => BLOCK64_CIPHERS.has(n)) && "OpenSSH calls 64-bit block ciphers such as `3des-cbc` not safe, and has removed Blowfish and CAST",
+      badCiphers.some((n) => REMOVED_CIPHERS.has(n)) && "OpenSSH removed Blowfish and CAST in version 7.6",
+      badCiphers.includes("3des-cbc") && "OpenSSH stopped offering `3des-cbc` by default in version 7.4, because 64-bit block ciphers are not safe",
       badCiphers.includes("none") && "`none` means no encryption",
     ].filter(Boolean);
-    add("high", "Legacy ciphers offered", `This server offers ${names(badCiphers)}. ${why.join("; ")}. This is not a quantum issue.`);
+    const high = badCiphers.some((n) => rateCipher(n).severity === "high");
+    add(high ? "high" : "info", "Legacy ciphers offered", `This server offers ${names(badCiphers)}. ${why.join("; ")}. This is not a quantum issue.`);
     recommendations.push(`Remove ${names(badCiphers)} from the server's cipher list (\`Ciphers\` in OpenSSH).`);
   }
   const badMacs = pick(r.macs, rateMac, (x) => x.mark === "legacy");

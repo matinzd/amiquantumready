@@ -34,13 +34,16 @@ SSH server ratings (`src/lib/ssh/rating.ts`, sources checked 2026-12-04). The se
 | `rsa1024-sha1` | High | RFC 9142: MUST NOT |
 | `diffie-hellman-group14-sha1` | Informational | RFC 9142: MAY, "put at the end of the list" |
 | `rsa-sha2-*`, `ecdsa-sha2-*`, `ssh-ed25519`, `sk-*` host keys | Moderate (forgery needs a quantum computer during the connection) | |
-| `ssh-rsa` (SHA-1 signatures) | High | RFC 8332 section 1 ("deficient"); OpenSSH 8.8 disabled it by default |
+| `ssh-rsa` (the SHA-1 signature algorithm name, not the RSA key type) | High | RFC 8332 section 1 ("deficient") and 5.2 ("SHOULD start to disable"); OpenSSH 8.8 disabled it by default |
 | `ssh-dss` | High | RFC 8332 section 1; OpenSSH 7.0 disabled it by default, 10.0 removed it |
 | `arcfour`, `arcfour128`, `arcfour256` | High (legacy) | RFC 8758: MUST NOT |
-| `3des-cbc`, `blowfish-cbc`, `cast128-cbc` | High (legacy) | OpenSSH 7.4 ("64-bit block ciphers are not safe"); 7.6 removed Blowfish and CAST |
+| `blowfish-cbc`, `cast128-cbc` | High (legacy) | OpenSSH 7.6 removed them |
+| `3des-cbc` | Informational (legacy) | OpenSSH 7.4 removed it from the client's default list ("64-bit block ciphers are not safe"); RFC 4253 still lists it as REQUIRED |
 | `none` cipher or MAC | High (legacy) | RFC 4253 sections 6.3 and 6.4: NOT RECOMMENDED |
 | `hmac-md5*`, `hmac-sha1-96*` | Informational (legacy) | OpenSSH 7.2 disabled "MD5-based and truncated" MACs by default; no practical attack on these HMACs is known |
 | `hmac-ripemd160*` | Informational (legacy) | OpenSSH 7.6 removed it; no practical attack on this HMAC is known |
+
+High needs a MUST NOT, SHOULD NOT or NOT RECOMMENDED in an RFC, or removal from OpenSSH. An algorithm that OpenSSH only disabled by default is Informational.
 
 The check reads only the server's KEXINIT message, so it sees which host key algorithms are offered, not the host key itself or its size.
 
