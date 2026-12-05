@@ -21,7 +21,7 @@ import {
   type TlsReport,
 } from "../lib/tls/assess";
 import { SITE } from "../config/site";
-import { badge, el, findingCards, onQuery, recommendationList, section, SEV_STYLE, show, stat } from "./ui";
+import { aboutReport, badge, el, findingCards, onQuery, ratingNote, recommendationList, section, SEV_STYLE, show, stat } from "./ui";
 
 const ERRORS: Partial<Record<NetErrorKind, string>> = {
   invalid: "Enter a hostname such as example.com, without https:// or a port.",
@@ -188,6 +188,7 @@ function render(host: string, f: TlsFacts, r: TlsReport): HTMLElement {
     `rounded-2xl p-6 text-white ${SEV_STYLE[sev].banner}`,
     el("p", "text-sm font-semibold tracking-wide text-white/80 uppercase", `Overall: ${SEVERITY_LABEL[sev]}`),
     el("h2", "mt-1 text-2xl font-extrabold sm:text-3xl", sev === "high" ? "Weak or deprecated TLS settings" : HEADLINE[r.keyExchange]),
+    ratingNote(sev),
     el("p", "mt-1 font-mono break-all", host),
   );
 
@@ -245,10 +246,7 @@ function render(host: string, f: TlsFacts, r: TlsReport): HTMLElement {
       " Our server rebuilt this path from the certificates the server sent and the trust store in Node.js (the Mozilla list), the same way OpenSSL does.",
     ),
   );
-  const scope = el(
-    "aside",
-    "mt-8 rounded-xl border border-slate-200 bg-slate-50 p-5 text-sm leading-relaxed text-slate-600",
-    el("h2", "font-semibold text-slate-900", "What this report means"),
+  const scope = aboutReport(
     el(
       "p",
       "mt-2",

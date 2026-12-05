@@ -9,9 +9,9 @@ import { expect, overall, test } from "../test";
 // other use of the words in BANNED fails the test. A new disclaimer must be
 // added here on purpose, as an exact sentence; do not loosen the check.
 const DISCLAIMERS = [
-  "We never call an account quantum-safe.", // src/pages/index.astro:123
-  "A scan only sees public keys, so we never call an account quantum-safe.", // src/pages/index.astro:184
-  "A clean result does not make an account quantum-safe.", // src/scripts/account-report.ts:189
+  "We never call an account quantum-safe.", // src/pages/learn.astro
+  "A scan only sees public keys, so we never call an account quantum-safe.", // src/pages/learn.astro
+  "A clean result does not make an account quantum-safe.", // src/scripts/account-report.ts
   "This does not make the account quantum-safe.", // src/lib/assess.ts:152
   "Ed25519 is a good choice: it is short, fast and strong against classical attacks (it is not quantum-safe).", // src/lib/assess.ts:200
 ];
@@ -66,8 +66,8 @@ for (const url of [...PAGES, ...REPORTS]) {
   });
 }
 
-test("the homepage algorithm table shows mlkem768x25519-sha256 with calt off", async ({ page }) => {
-  await page.goto("/");
+test("the Learn page algorithm table shows mlkem768x25519-sha256 with calt off", async ({ page }) => {
+  await page.goto("/learn/");
   const cell = page.locator("#algorithms").getByText("mlkem768x25519-sha256").first();
   await expect(cell).toBeVisible();
   await expect(cell).toHaveCSS("font-feature-settings", '"calt" 0');

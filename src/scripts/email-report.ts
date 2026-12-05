@@ -5,7 +5,7 @@ import { lookupEmailKey } from "../lib/keyserver";
 import { buildPgpReport, pgpKeyLabel } from "../lib/openpgp";
 import { ScanError } from "../lib/scan";
 import { SITE } from "../config/site";
-import { el, findingCards, onQuery, pgpTable, readCerts, recommendationList, section, SEV_STYLE, show, stat } from "./ui";
+import { aboutReport, el, findingCards, onQuery, pgpTable, ratingNote, readCerts, recommendationList, section, SEV_STYLE, show, stat } from "./ui";
 
 const HEADLINE: Record<Severity, string> = {
   high: "Weak or deprecated PGP keys",
@@ -30,6 +30,7 @@ async function run(email: string, stale: () => boolean) {
       `rounded-2xl p-6 text-white ${SEV_STYLE[sev].banner}`,
       el("p", "text-sm font-semibold tracking-wide text-white/80 uppercase", `Overall: ${SEVERITY_LABEL[sev]}`),
       el("h2", "mt-1 text-2xl font-extrabold sm:text-3xl", HEADLINE[sev]),
+      ratingNote(sev),
       el("p", "mt-1 font-mono break-all", email),
     );
     const stats = el(
@@ -39,10 +40,7 @@ async function run(email: string, stale: () => boolean) {
       stat("Subkeys", keys.length - 1),
       stat("Algorithms", new Set(keys.map(pgpKeyLabel)).size),
     );
-    const scope = el(
-      "aside",
-      "mt-8 rounded-xl border border-slate-200 bg-slate-50 p-5 text-sm leading-relaxed text-slate-600",
-      el("h2", "font-semibold text-slate-900", "What this report means"),
+    const scope = aboutReport(
       el(
         "p",
         "mt-2",

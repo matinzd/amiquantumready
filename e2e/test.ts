@@ -51,3 +51,17 @@ export async function mockEndpoint(page: Page, path: "/api/tls/" | "/api/ssh/", 
 
 /** The report banner, for example "Overall: Moderate". */
 export const overall = (page: Page) => page.locator("#state-report").getByText(/^Overall: /);
+
+/** The left and right content edges of every `.page` container, as "left-right" strings. One value means they all line up. */
+export const pageEdges = (page: Page) =>
+  page.evaluate(() => [
+    ...new Set(
+      [...document.querySelectorAll<HTMLElement>(".page")]
+        .filter((e) => e.offsetParent !== null)
+        .map((e) => {
+          const r = e.getBoundingClientRect();
+          const s = getComputedStyle(e);
+          return `${Math.round(r.left + parseFloat(s.paddingLeft))}-${Math.round(r.right - parseFloat(s.paddingRight))}`;
+        }),
+    ),
+  ]);

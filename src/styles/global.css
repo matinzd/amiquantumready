@@ -13,6 +13,18 @@
   --color-sev-none: #059669;
 }
 
+/* The one page container: the same width and side padding on every page, so
+   content keeps its left edge when you move between pages. */
+@utility page {
+  margin-inline: auto;
+  width: 100%;
+  max-width: var(--container-6xl);
+  padding-inline: --spacing(4);
+  @variant sm {
+    padding-inline: --spacing(6);
+  }
+}
+
 /* Short pages have no scrollbar. Reserve its space so the centered header does
    not move sideways between short and long pages on systems with classic scrollbars. */
 html {

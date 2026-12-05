@@ -2,6 +2,7 @@
 // The visible text and the FAQPage structured data both come from this file,
 // so they always match. Every statement must agree with what src/lib/* does.
 
+import type { Severity } from "../lib/assess";
 import { GITHUB, GITLAB, type Platform } from "../lib/platforms";
 
 export interface Faq {
@@ -197,3 +198,11 @@ export const NIST_STANDARDS = [
   { id: "FIPS 204", name: "ML-DSA", use: "signatures", url: "https://csrc.nist.gov/pubs/fips/204/final" },
   { id: "FIPS 205", name: "SLH-DSA", use: "signatures", url: "https://csrc.nist.gov/pubs/fips/205/final" },
 ];
+
+/** What each rating means. Shown on /learn/ and next to a report's overall rating. */
+export const RATING_TEXT: Record<Severity, string> = {
+  high: "Weak or deprecated today. Act now.",
+  moderate: "Not broken today, but a future quantum computer could break it.",
+  info: "Useful context. No action needed now.",
+  none: "Nothing to assess in the data we can see.",
+};

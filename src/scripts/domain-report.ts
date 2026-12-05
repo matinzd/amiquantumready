@@ -1,11 +1,11 @@
 // Runs the DNSSEC check for #q=<domain> and renders the report.
 
-import { SEVERITY_LABEL, SEVERITY_ORDER, type Severity } from "../lib/assess";
+import { SEVERITY_LABEL, type Severity } from "../lib/assess";
 import { lookupDomain, normalizeDomain } from "../lib/dns";
 import { algorithmLabel, assessDnskey, buildDomainReport, keyLabel, type DomainReport } from "../lib/dnssec";
 import { ScanError } from "../lib/scan";
 import { SITE } from "../config/site";
-import { badge, el, onQuery, richText, section, SEV_STYLE, show, stat } from "./ui";
+import { aboutReport, badge, el, findingCards, onQuery, ratingNote, recommendationList, section, SEV_STYLE, show, stat } from "./ui";
 
 type Facts = Awaited<ReturnType<typeof lookupDomain>>;
 
@@ -26,6 +26,7 @@ function render(f: Facts, report: DomainReport): HTMLElement {
     `rounded-2xl p-6 text-white ${SEV_STYLE[sev].banner}`,
     el("p", "text-sm font-semibold tracking-wide text-white/80 uppercase", `Overall: ${SEVERITY_LABEL[sev]}`),
     el("h2", "mt-1 text-2xl font-extrabold sm:text-3xl", headline),
+    ratingNote(sev),
     el("p", "mt-1 font-mono break-all", f.zone),
     f.zone !== f.query && el("p", "mt-1 text-sm text-white/85", `${f.query} is part of the ${f.zone} zone, so we checked that zone.`),
   );
@@ -39,29 +40,7 @@ function render(f: Facts, report: DomainReport): HTMLElement {
     stat("Algorithms", algs.length ? algs.map(algorithmLabel).join(", ") : "None", algs.length > 0),
   );
 
-  const findings = section(
-    "Findings",
-    el(
-      "div",
-      "mt-3 space-y-3",
-      ...[...report.findings]
-        .sort((a, b) => SEVERITY_ORDER.indexOf(a.severity) - SEVERITY_ORDER.indexOf(b.severity))
-        .map((x) =>
-          el(
-            "article",
-            "rounded-xl border border-slate-200 bg-white p-5",
-            el(
-              "div",
-              "flex flex-wrap items-center gap-2",
-              badge(x.severity),
-              el("h3", "font-semibold", x.title),
-              x.count > 0 && el("span", "text-sm text-slate-500", `${x.count} key${x.count === 1 ? "" : "s"}`),
-            ),
-            el("p", "mt-2 text-sm leading-relaxed text-slate-700", ...richText(x.detail)),
-          ),
-        ),
-    ),
-  );
+  const findings = section("Findings", findingCards(report.findings));
 
   const table =
     f.keys.length > 0 &&
@@ -98,21 +77,9 @@ function render(f: Facts, report: DomainReport): HTMLElement {
       el("p", "mt-2 text-sm text-slate-500", "A zone can publish extra keys during a key change, so not every key here is in active use."),
     );
 
-  const recs =
-    report.recommendations.length > 0 &&
-    section(
-      "Recommendations",
-      el(
-        "ol",
-        "mt-3 list-decimal space-y-2 rounded-xl border border-slate-200 bg-white p-5 pl-10 text-sm leading-relaxed text-slate-700",
-        ...report.recommendations.map((r) => el("li", "", ...richText(r))),
-      ),
-    );
+  const recs = report.recommendations.length > 0 && section("Recommendations", recommendationList(report.recommendations));
 
-  const scope = el(
-    "aside",
-    "mt-8 rounded-xl border border-slate-200 bg-slate-50 p-5 text-sm leading-relaxed text-slate-600",
-    el("h2", "font-semibold text-slate-900", "What this report means"),
+  const scope = aboutReport(
     el(
       "p",
       "mt-2",

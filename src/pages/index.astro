@@ -6,12 +6,9 @@ import Notice from "../components/Notice.astro";
 import { SITE } from "../config/site";
 import { SERVICES } from "../data/services";
 import { CIRG, NEWS } from "../data/awareness";
-import FaqSection from "../components/FaqSection.astro";
-import { ALGORITHM_ROWS, FAQS, faqJsonLd, NIST_STANDARDS } from "../data/guide";
 import { graphJsonLd, webApplicationJsonLd } from "../lib/seo";
 
-const maintainer = SITE.repo.split("/").slice(0, -1).join("/");
-
+// The questions and answers, with their FAQPage data, are on /learn/.
 const jsonLd = graphJsonLd(
   webApplicationJsonLd({
     name: SITE.name,
@@ -20,27 +17,23 @@ const jsonLd = graphJsonLd(
     // The same text as the service cards on this page.
     featureList: SERVICES.filter((s) => s.status === "available").map((s) => s.description),
   }),
-  faqJsonLd(FAQS.home),
 );
 
-const severities = [
-  { label: "High", color: "bg-sev-high", text: "Weak or deprecated today. Act now." },
-  { label: "Moderate", color: "bg-sev-moderate", text: "Not broken today, but a future quantum computer could break it." },
-  { label: "Informational", color: "bg-sev-info", text: "Useful context. No action needed now." },
-  { label: "No findings", color: "bg-sev-none", text: "Nothing to assess in the data we can see." },
+// Short links into /learn/, where the background now lives.
+const learnLinks = [
+  { href: "/learn/#quantum", title: "Why it matters", text: "Quantum-vulnerable does not mean broken." },
+  { href: "/learn/#ratings", title: "How we rate", text: "High, Moderate, Informational and No findings." },
+  { href: "/learn/#algorithms", title: "Algorithms", text: "What is vulnerable, and what replaces it." },
+  { href: "/learn/#faq", title: "Common questions", text: "What we check, and what we see." },
 ];
 ---
 
 <Layout jsonLd={jsonLd}>
   <section class="bg-ink pb-20 pt-14 text-white sm:pt-20">
-    <div class="stagger mx-auto max-w-6xl px-4 text-center sm:px-6">
+    <div class="page stagger text-center">
       <p class="font-mono text-sm tracking-widest text-accent uppercase">Quantum readiness check</p>
       <h1 class="mx-auto mt-4 max-w-3xl text-4xl font-extrabold tracking-tight sm:text-6xl">{SITE.name}</h1>
       <p class="mx-auto mt-4 max-w-2xl text-xl font-medium text-white">{SITE.tagline}</p>
-      <p class="mx-auto mt-5 max-w-2xl text-lg text-slate-300">
-        {SITE.description} Most checks run in your browser and ask the public service directly. The website and SSH
-        server checks connect from our server, which stores nothing.
-      </p>
       <div class="mt-10">
         <SearchForm />
       </div>
@@ -58,7 +51,7 @@ const severities = [
     </p>
   </div>
 
-  <section id="services" class="mx-auto max-w-6xl scroll-mt-24 px-4 py-16 sm:px-6">
+  <section id="services" class="page scroll-mt-24 py-16">
     <h2 class="text-2xl font-bold tracking-tight">Choose what to check</h2>
     <p class="mt-2 text-slate-600">GitHub, GitLab, domains, websites, SSH servers, PGP keys and your browser work today. More services are on the way.</p>
     <div class="mt-8 grid gap-4 sm:grid-cols-2 lg:grid-cols-4">
@@ -77,128 +70,31 @@ const severities = [
     </div>
   </section>
 
-  <section id="quantum" class="scroll-mt-24 border-y border-slate-200 bg-white">
-    <div class="mx-auto grid max-w-6xl gap-10 px-4 py-16 sm:px-6 lg:grid-cols-2">
-      <div>
-        <h2 class="text-2xl font-bold tracking-tight">Quantum-vulnerable does not mean broken</h2>
-        <div class="mt-4 space-y-4 leading-relaxed text-slate-700">
-          <p>
-            Most of today's public-key cryptography (RSA, ECDSA, Ed25519, Diffie-Hellman) relies on math problems that
-            normal computers cannot solve in practice. A large enough quantum computer running <em>Shor's algorithm</em>{" "}
-            could solve them.
-          </p>
-          <p>
-            No such quantum computer exists today. When we call a key <strong>quantum-vulnerable</strong>, it
-            means the key could be broken in the future, not that it is broken now.
-          </p>
-          <p>
-            It still matters today. Public keys are public, and anything you encrypt now could be recorded and decrypted
-            later. Moving to post-quantum cryptography takes years, so it helps to know where you depend on these
-            algorithms.
-          </p>
-        </div>
-      </div>
-      <div>
-        <h3 class="font-semibold">How we rate findings</h3>
-        <ul class="mt-4 space-y-3">
-          {
-            severities.map((s) => (
-              <li class="reveal flex gap-3 rounded-lg border border-slate-200 p-4">
-                <span class:list={["mt-1 size-3 shrink-0 rounded-full", s.color]} />
-                <div>
-                  <p class="font-semibold">{s.label}</p>
-                  <p class="text-sm text-slate-600">{s.text}</p>
-                </div>
-              </li>
-            ))
-          }
-        </ul>
-        <p class="mt-4 text-sm text-slate-500">
-          A scan only sees a small part of your footprint. We never call an account quantum-safe.
-        </p>
-      </div>
+  <section id="learn" class="page scroll-mt-24 pb-4">
+    <div class="flex flex-wrap items-baseline justify-between gap-2">
+      <h2 class="text-2xl font-bold tracking-tight">New to post-quantum?</h2>
+      <a href="/learn/" class="text-sm font-semibold text-slate-900 underline underline-offset-2 hover:text-slate-600">Open the Learn page →</a>
+    </div>
+    <div class="mt-6 grid gap-4 sm:grid-cols-2 lg:grid-cols-4">
+      {
+        learnLinks.map((l) => (
+          <a href={l.href} class="reveal group flex flex-col rounded-xl border border-slate-200 bg-white p-5 shadow-sm transition hover:-translate-y-0.5 hover:border-accent-strong hover:shadow-md">
+            <span class="font-semibold text-slate-900">{l.title}</span>
+            <span class="mt-1 text-sm text-slate-600">{l.text}</span>
+          </a>
+        ))
+      }
     </div>
   </section>
 
-  <div class="mx-auto max-w-6xl space-y-16 px-4 pt-16 sm:px-6">
-    <FaqSection faqs={FAQS.home} />
-
-    <section id="algorithms" class="scroll-mt-24">
-      <h2 class="text-2xl font-bold tracking-tight">Which algorithms are quantum-vulnerable?</h2>
-      <p class="mt-2 text-slate-600">What each check reads, the algorithms it rates as quantum-vulnerable, and the post-quantum alternative.</p>
-      <div class="mt-6 overflow-x-auto rounded-xl border border-slate-200 bg-white">
-        <table class="w-full min-w-2xl text-left text-sm">
-          <thead class="bg-slate-50 text-slate-500">
-            <tr>
-              <th scope="col" class="px-4 py-2 font-medium">What is checked</th>
-              <th scope="col" class="px-4 py-2 font-medium">Quantum-vulnerable algorithms</th>
-              <th scope="col" class="px-4 py-2 font-medium">Post-quantum alternative</th>
-            </tr>
-          </thead>
-          <tbody class="divide-y divide-slate-100">
-            {
-              ALGORITHM_ROWS.map((r) => (
-                <tr class="align-top">
-                  <th scope="row" class="px-4 py-3 font-medium">
-                    <a href={r.href} class="underline underline-offset-2 hover:text-slate-600">{r.check}</a>
-                  </th>
-                  <td class="px-4 py-3 text-slate-700">{r.vulnerable}</td>
-                  <td class="px-4 py-3 text-slate-700">{r.postQuantum}</td>
-                </tr>
-              ))
-            }
-          </tbody>
-        </table>
-      </div>
-    </section>
-
-    <section id="methodology" class="scroll-mt-24">
-      <h2 class="text-2xl font-bold tracking-tight">Methodology</h2>
-      <div class="mt-4 max-w-3xl space-y-4 leading-relaxed text-slate-700">
-        <p>
-          Each check reads public keys, identifies the algorithm and key size, and applies fixed rules. Keys that are
-          weak today get a High rating: DSA, RSA below 2048 bits (NIST SP 800-131A), and DNSSEC algorithms that IANA
-          says must not be used for signing. RSA, ECDSA and Ed25519 keys get a Moderate rating, because Shor's
-          algorithm could break them on a large quantum computer. OpenPGP rules follow RFC 9580 and RFC 9980.
-        </p>
-        <p>
-          The post-quantum alternatives are the NIST standards{" "}
-          {
-            NIST_STANDARDS.map((s, i) => (
-              <>
-                <a href={s.url} rel="noopener" class="font-medium text-slate-900 underline underline-offset-2">{s.id}</a> ({s.name}, for {s.use}){i < NIST_STANDARDS.length - 2 ? ", " : i === NIST_STANDARDS.length - 2 ? " and " : "."}
-              </>
-            ))
-          }
-        </p>
-        <p>
-          The project is open source. The rules and their sources are in the{" "}
-          <a href={SITE.repo} rel="noopener" class="font-medium text-slate-900 underline underline-offset-2">GitHub repository</a>, maintained by{" "}
-          <a href={maintainer} rel="noopener" class="font-medium text-slate-900 underline underline-offset-2">{maintainer.split("/").pop()}</a>.
-          A scan only sees public keys, so we never call an account quantum-safe.
-        </p>
-      </div>
-    </section>
-  </div>
-
-  <section id="stay-informed" class="mx-auto max-w-6xl scroll-mt-24 px-4 py-16 sm:px-6">
-    <div class="reveal rounded-2xl bg-ink-soft p-8 text-white sm:p-10">
-      <p class="font-mono text-sm tracking-widest text-accent uppercase">Stay informed</p>
-      <h2 class="mt-3 text-2xl font-bold">{CIRG.name}</h2>
-      <p class="mt-3 max-w-3xl text-slate-300">“{CIRG.description}”</p>
-      <p class="mt-3 max-w-3xl text-sm text-slate-400">{CIRG.status}</p>
-      <a
-        href={CIRG.url}
-        rel="noopener"
-        class="mt-6 inline-block rounded-lg bg-accent px-5 py-2.5 font-semibold text-ink transition hover:bg-white"
-        >Visit cirg.org →</a
-      >
-      <a
-        href={CIRG.statement.url}
-        rel="noopener"
-        class="mt-6 ml-0 inline-block font-semibold text-white underline underline-offset-4 transition hover:text-accent sm:ml-4"
-        >Read the first statement →</a
-      >
-    </div>
+  <section id="stay-informed" class="page scroll-mt-24 py-16">
+    <a
+      href={CIRG.url}
+      rel="noopener"
+      class="reveal flex flex-wrap items-center justify-between gap-x-6 gap-y-2 rounded-2xl bg-ink-soft px-6 py-5 text-white transition hover:bg-ink sm:px-8"
+    >
+      <span><span class="font-semibold">Stay informed.</span> <span class="text-slate-300">Verified news on cryptanalysis from the {CIRG.name}.</span></span>
+      <span class="font-semibold">cirg.org →</span>
+    </a>
   </section>
 </Layout>

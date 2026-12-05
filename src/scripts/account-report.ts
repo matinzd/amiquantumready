@@ -8,7 +8,7 @@ import { scanGitLabUser } from "../lib/gitlab";
 import { PLATFORMS, type Platform } from "../lib/platforms";
 import { ScanError, type AccountScan } from "../lib/scan";
 import { SITE } from "../config/site";
-import { badge, el, findingCards, onQuery, pgpTable, readCerts, recommendationList, section, SEV_STYLE, show, stat, type PgpCert } from "./ui";
+import { aboutReport, badge, el, findingCards, onQuery, type PgpCert, pgpTable, ratingNote, readCerts, recommendationList, section, SEV_STYLE, show, stat } from "./ui";
 import { assessPgpKey, buildPgpReport, pgpKeyLabel, type PgpReport } from "../lib/openpgp";
 import { fingerprint, parseSshPublicKey, type ParsedKey } from "../lib/ssh/parse";
 
@@ -86,6 +86,7 @@ function renderReport(platform: Platform, scan: AccountScan, rows: KeyRow[], unr
       "min-w-0 flex-1",
       el("p", "text-sm font-semibold tracking-wide text-white/80 uppercase", `Overall: ${SEVERITY_LABEL[sev]}`),
       el("h2", "mt-1 text-2xl font-extrabold sm:text-3xl", noKeys ? "No public keys found" : HEADLINE[sev]),
+      ratingNote(sev),
       el("p", "mt-1 truncate font-mono", `@${user.login}`, user.name ? ` · ${user.name}` : ""),
       profile,
     ),
@@ -174,10 +175,7 @@ function renderReport(platform: Platform, scan: AccountScan, rows: KeyRow[], unr
 
   const recs = section("Recommendations", recommendationList([...report.recommendations, ...gpg.report.recommendations]));
 
-  const scope = el(
-    "aside",
-    "mt-8 rounded-xl border border-slate-200 bg-slate-50 p-5 text-sm leading-relaxed text-slate-600",
-    el("h2", "font-semibold text-slate-900", "What this report means"),
+  const scope = aboutReport(
     el(
       "p",
       "mt-2",

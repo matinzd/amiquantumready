@@ -5,7 +5,7 @@ import { normalizeHost, readCheckResponse, RATE_LIMITED_MESSAGE, type NetErrorKi
 import { buildSshServerReport, rateCipher, rateHostKey, rateKex, rateMac, type Mark, type Rated, type SshServerReport } from "../lib/ssh/rating";
 import type { SshServerResult } from "../lib/ssh/server";
 import { SITE } from "../config/site";
-import { el, findingCards, onQuery, recommendationList, section, SEV_STYLE, show, stat } from "./ui";
+import { aboutReport, el, findingCards, onQuery, ratingNote, recommendationList, section, SEV_STYLE, show, stat } from "./ui";
 
 const PORT_NOTE = "This check only tries port 22, so a server on another port cannot be checked.";
 
@@ -73,6 +73,7 @@ function render(host: string, r: SshServerResult, report: SshServerReport): HTML
     `rounded-2xl p-6 text-white ${SEV_STYLE[sev].banner}`,
     el("p", "text-sm font-semibold tracking-wide text-white/80 uppercase", `Overall: ${SEVERITY_LABEL[sev]}`),
     el("h2", "mt-1 text-2xl font-extrabold sm:text-3xl", headline(report)),
+    ratingNote(sev),
     el("p", "mt-1 font-mono break-all", `${host} (port 22)`),
   );
 
@@ -105,10 +106,7 @@ function render(host: string, r: SshServerResult, report: SshServerReport): HTML
     ),
   );
 
-  const scope = el(
-    "aside",
-    "mt-8 rounded-xl border border-slate-200 bg-slate-50 p-5 text-sm leading-relaxed text-slate-600",
-    el("h2", "font-semibold text-slate-900", "What this report means"),
+  const scope = aboutReport(
     el(
       "p",
       "mt-2",

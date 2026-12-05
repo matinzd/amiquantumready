@@ -1,9 +1,10 @@
 ---
-// Static questions and answers. Rendered at build time, so crawlers get the full text.
+// Static questions and answers. Rendered at build time, so crawlers get the full
+// text. Each answer is folded under its question to keep the page short.
 import type { Faq } from "../data/guide";
 interface Props {
   faqs: Faq[];
-  /** Show a link to the algorithm table and methodology on the home page. */
+  /** Show a link to the algorithm table and methodology on the Learn page. */
   reference?: boolean;
 }
 const { faqs, reference = false } = Astro.props;
@@ -11,13 +12,16 @@ const { faqs, reference = false } = Astro.props;
 
 <section id="faq" class="scroll-mt-24">
   <h2 class="text-2xl font-bold tracking-tight">Common questions</h2>
-  <div class="mt-6 grid gap-4 md:grid-cols-2">
+  <div class="mt-6 divide-y divide-slate-200 rounded-xl border border-slate-200 bg-white">
     {
       faqs.map((f) => (
-        <div class="rounded-xl border border-slate-200 bg-white p-5">
-          <h3 class="font-semibold text-slate-900">{f.q}</h3>
-          <p class="mt-2 text-sm leading-relaxed text-slate-700">{f.a}</p>
-        </div>
+        <details class="group px-5">
+          <summary class="flex cursor-pointer list-none items-center justify-between gap-4 py-4 [&::-webkit-details-marker]:hidden">
+            <h3 class="font-semibold text-slate-900">{f.q}</h3>
+            <span aria-hidden="true" class="shrink-0 text-slate-400 transition group-open:rotate-45">+</span>
+          </summary>
+          <p class="pb-4 text-sm leading-relaxed text-slate-700">{f.a}</p>
+        </details>
       ))
     }
   </div>
@@ -25,8 +29,8 @@ const { faqs, reference = false } = Astro.props;
     reference && (
       <p class="mt-6 text-sm text-slate-600">
         See the{" "}
-        <a href="/#algorithms" class="font-medium text-slate-900 underline underline-offset-2">algorithm reference table</a>{" "}
-        and the <a href="/#methodology" class="font-medium text-slate-900 underline underline-offset-2">methodology</a>.
+        <a href="/learn/#algorithms" class="font-medium text-slate-900 underline underline-offset-2">algorithm reference table</a>{" "}
+        and the <a href="/learn/#methodology" class="font-medium text-slate-900 underline underline-offset-2">methodology</a>.
       </p>
     )
   }

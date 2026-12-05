@@ -1,0 +1,38 @@
+// The news index and article pages: deadlines, key facts and the copy button.
+
+import { expect, test } from "../test";
+
+test.beforeEach(async ({ page }) => {
+  await page.clock.setFixedTime(new Date(2026, 11, 5, 12));
+});
+
+test("the news index shows the latest item's deadline and what to do", async ({ page }) => {
+  await page.goto("/news/");
+  const latest = page.locator("article").first();
+  await expect(latest.getByRole("heading", { level: 2 })).toHaveText("Chrome plans to stop trusting P-256 certificate authorities on March 15, 2027");
+  await expect(latest.getByText("Action by")).toBeVisible();
+  await expect(latest.getByText("· 100 days left")).toBeVisible();
+  await expect(page.getByRole("heading", { name: "Earlier" })).toBeVisible();
+  await expect(page.locator("#nsa-immediate-actions-pqc")).toBeVisible();
+});
+
+test("an article shows its key facts and copies the command", async ({ page, context }) => {
+  await context.grantPermissions(["clipboard-read", "clipboard-write"]);
+  await page.goto("/news/chrome-p256-ca-distrust/");
+  const glance = page.getByRole("region", { name: "At a glance" });
+  await expect(glance.getByText("· 100 days left")).toBeVisible();
+  await expect(glance.getByText("Who is affected")).toBeVisible();
+  await expect(page.getByRole("link", { name: /Check it here: Websites \(TLS\)/ })).toHaveAttribute("href", "/check/websites/");
+  await expect(page.getByRole("region", { name: "Related checks" }).getByRole("link").first()).toHaveText(/Websites \(TLS\)/);
+
+  await page.getByRole("button", { name: "Copy" }).click();
+  await expect(page.getByRole("button", { name: "Copied" })).toBeVisible();
+  expect(await page.evaluate(() => navigator.clipboard.readText())).toMatch(/^openssl s_client -connect example\.com:443/);
+});
+
+test("an article without a deadline shows its publish date", async ({ page }) => {
+  await page.goto("/news/cirg-statement-1/");
+  const glance = page.getByRole("region", { name: "At a glance" });
+  await expect(glance.getByText("Published")).toBeVisible();
+  await expect(page.locator("[data-until]")).toHaveCount(0);
+});

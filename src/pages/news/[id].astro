@@ -2,9 +2,9 @@
 import type { GetStaticPaths } from "astro";
 import Layout from "../../layouts/Layout.astro";
 import Breadcrumbs from "../../components/Breadcrumbs.astro";
-import ServiceCard from "../../components/ServiceCard.astro";
+import DaysLeft from "../../components/DaysLeft.astro";
 import { CIRG, formatDate, NEWS, newsHref, type NewsItem } from "../../data/awareness";
-import { SERVICES } from "../../data/services";
+import { SERVICES, serviceHref } from "../../data/services";
 import { breadcrumbJsonLd, graphJsonLd, newsArticleJsonLd } from "../../lib/seo";
 
 export const getStaticPaths = (() =>
@@ -14,16 +14,22 @@ export const getStaticPaths = (() =>
   }))) satisfies GetStaticPaths;
 
 const { item } = Astro.props as { item: NewsItem };
+
 const crumbs = [
   { name: "Home", path: "/" },
   { name: "Post-quantum news", path: "/news/" },
   { name: item.seoTitle ?? item.title, path: newsHref(item) },
 ];
 const jsonLd = graphJsonLd(newsArticleJsonLd(item), breadcrumbJsonLd(crumbs));
+
 const relatedServices = (item.relatedChecks ?? [])
   .map((id) => SERVICES.find((s) => s.id === id && s.status === "available"))
   .filter((s): s is NonNullable<typeof s> => Boolean(s));
 const otherNews = NEWS.filter((n) => n.id !== item.id);
+const checkService = SERVICES.find((s) => s.id === item.check?.service && s.status === "available");
+
+const label = "text-xs font-semibold tracking-wider text-slate-500 uppercase";
+const card = "rounded-2xl border border-slate-200 bg-white";
 ---
 
 <Layout
@@ -36,98 +42,203 @@ const otherNews = NEWS.filter((n) => n.id !== item.id);
   jsonLd={jsonLd}
 >
   <section class="bg-ink pb-14 pt-12 text-white">
-    <div class="mx-auto max-w-3xl px-4 sm:px-6">
+    <div class="page">
       <Breadcrumbs items={crumbs} />
-      <span class="inline-block rounded-full bg-amber-300/20 px-2.5 py-0.5 text-xs font-bold uppercase tracking-wide text-amber-200">
-        {item.badge}
-      </span>
-      <h1 class="mt-3 text-3xl font-extrabold tracking-tight sm:text-4xl">{item.title}</h1>
-      <p class="mt-3 text-sm text-slate-400">
-        Published <time datetime={item.date}>{formatDate(item.date)}</time>
-        {item.updated && <>{" "}· Updated <time datetime={item.updated}>{formatDate(item.updated)}</time></>}
+      <p class="flex flex-wrap items-center gap-2.5 text-sm text-slate-300">
+        <span class="rounded-full border border-slate-500 px-2.5 py-0.5 text-xs font-semibold text-white">{item.badge}</span>
+        <time datetime={item.date}>{formatDate(item.date)}</time>
+        {item.updated && <span>· Updated <time datetime={item.updated}>{formatDate(item.updated)}</time></span>}
       </p>
+      <h1 class="mt-3 max-w-4xl text-3xl leading-tight font-extrabold tracking-tight sm:text-4xl">{item.title}</h1>
     </div>
   </section>
 
-  <article class="mx-auto max-w-3xl px-4 py-12 sm:px-6">
-    <div class="rounded-xl border border-slate-200 bg-white p-6 leading-relaxed text-slate-800 sm:p-8">
-      <div class="space-y-4">
-        {item.body.map((p) => <p>{p}</p>)}
-      </div>
+  <div class="page flex flex-wrap items-start gap-10 pb-16">
+    <article class="min-w-0 max-w-3xl flex-[999_1_36rem] space-y-10">
+      <section aria-labelledby="glance" class:list={[card, "-mt-8 shadow-sm"]}>
+        <h2 id="glance" class:list={[label, "border-b border-slate-200 px-6 py-4"]}>At a glance</h2>
+        <dl class="grid sm:grid-cols-2">
+          <div class="border-b border-slate-200 px-6 py-4 sm:border-r">
+            <dt class="text-sm text-slate-500">What changes</dt>
+            <dd class="mt-1 text-[15px] leading-normal">{item.brief.what}</dd>
+          </div>
+          <div class="border-b border-slate-200 px-6 py-4">
+            <dt class="text-sm text-slate-500">{item.actionBy ? "Action by" : "Published"}</dt>
+            <dd class="mt-1 text-[15px] leading-normal">
+              {
+                item.actionBy ? (
+                  <>
+                    <b><time datetime={item.actionBy}>{formatDate(item.actionBy)}</time></b> <DaysLeft date={item.actionBy} />
+                  </>
+                ) : (
+                  <time datetime={item.date}>{formatDate(item.date)}</time>
+                )
+              }
+            </dd>
+          </div>
+          <div class="border-b border-slate-200 px-6 py-4 sm:border-r sm:border-b-0">
+            <dt class="text-sm text-slate-500">Who is affected</dt>
+            <dd class="mt-1 text-[15px] leading-normal">{item.brief.who}</dd>
+          </div>
+          <div class="px-6 py-4">
+            <dt class="text-sm text-slate-500">What to do</dt>
+            <dd class="mt-1 text-[15px] leading-normal">{item.brief.todo}</dd>
+          </div>
+        </dl>
+      </section>
+
+      <section aria-labelledby="details">
+        <h2 id="details" class="text-xl font-bold tracking-tight">What happened</h2>
+        <div class="mt-3 space-y-4 text-[17px] leading-relaxed text-slate-800">
+          {item.body.map((p) => <p>{p}</p>)}
+        </div>
+      </section>
 
       {
         item.check && (
-          <section class="mt-8 border-t border-slate-200 pt-6">
-            <h2 class="text-lg font-bold tracking-tight text-slate-900">How to check your site</h2>
-            <p class="mt-2 text-sm leading-relaxed text-slate-700">{item.check.intro}</p>
-            <pre class="mt-3 overflow-x-auto rounded-lg bg-ink p-4 font-mono text-xs text-slate-100"><code>{item.check.command}</code></pre>
-            <div class="mt-3 space-y-3 text-sm leading-relaxed text-slate-700">
-              {item.check.after.map((p) => <p>{p}</p>)}
-            </div>
+          <section aria-labelledby="check">
+            <h2 id="check" class="text-xl font-bold tracking-tight">
+              Check your site
+            </h2>
+            {checkService && (
+              <a
+                href={serviceHref(checkService)}
+                class:list={[card, "mt-4 flex flex-wrap items-center justify-between gap-3 px-6 py-5 transition hover:border-slate-400"]}
+              >
+                <span>
+                  <span class="block font-semibold">Check it here: {checkService.name}</span>
+                  <span class="mt-0.5 block text-sm text-slate-600">{checkService.description} No command line needed.</span>
+                </span>
+                <span class="inline-flex min-h-11 items-center rounded-lg bg-slate-900 px-4 text-sm font-semibold text-white">Run the check →</span>
+              </a>
+            )}
+            <ol class="mt-4 space-y-5">
+              <li class="flex gap-3.5">
+                <span class="flex size-7 flex-none items-center justify-center rounded-full bg-slate-900 text-sm font-bold text-white">1</span>
+                <div class="min-w-0 flex-1">
+                  <p class="mt-0.5 leading-relaxed">{item.check.intro}</p>
+                  <div class="mt-2.5 overflow-hidden rounded-xl bg-ink">
+                    <div class="flex items-center justify-between border-b border-slate-800 py-2 pr-2 pl-4">
+                      <span class="text-xs text-slate-400">Terminal</span>
+                      <button
+                        type="button"
+                        data-copy
+                        hidden
+                        class="min-h-8 rounded-lg border border-slate-700 px-3 text-sm text-slate-200 hover:border-slate-500"
+                      >
+                        Copy
+                      </button>
+                    </div>
+                    <pre class="p-4 font-mono break-all whitespace-pre-wrap text-[13px] leading-relaxed text-slate-100"><code>{item.check.command}</code></pre>
+                  </div>
+                </div>
+              </li>
+              {item.check.steps.map((step, i) => (
+                <li class="flex gap-3.5">
+                  <span class="flex size-7 flex-none items-center justify-center rounded-full bg-slate-900 text-sm font-bold text-white">
+                    {i + 2}
+                  </span>
+                  <p class="mt-0.5 leading-relaxed">{step}</p>
+                </li>
+              ))}
+            </ol>
+            {item.check.limits && (
+              <details class:list={[card, "group mt-5"]}>
+                <summary class="flex cursor-pointer list-none items-center justify-between gap-4 px-5 py-3.5 font-semibold [&::-webkit-details-marker]:hidden">
+                  Limits of this command
+                  <span aria-hidden="true" class="text-slate-400 transition group-open:rotate-45">
+                    +
+                  </span>
+                </summary>
+                <p class="px-5 pb-4 text-[15px] leading-relaxed text-slate-700">{item.check.limits}</p>
+              </details>
+            )}
           </section>
         )
       }
 
-      <div class="mt-8 border-t border-slate-200 pt-6 text-sm text-slate-700">
-        <p class="font-semibold text-slate-900">Primary source</p>
-        <p class="mt-1">
-          <a href={item.source.url} class="font-medium text-slate-900 underline underline-offset-2" rel="noopener">
-            {item.source.label}
-          </a>
+      <section aria-labelledby="source" class:list={[card, "flex flex-wrap items-center justify-between gap-3 px-6 py-5"]}>
+        <div>
+          <h2 id="source" class={label}>Primary source</h2>
+          <p class="mt-1 font-semibold">{new URL(item.source.url).hostname}</p>
           {
             item.id.startsWith("cirg-") && (
-              <>
-                , and follow the{" "}
+              <p class="mt-1 text-sm text-slate-600">
+                Follow the{" "}
                 <a href={CIRG.url} class="font-medium text-slate-900 underline underline-offset-2" rel="noopener">
                   {CIRG.name}
                 </a>{" "}
                 for updates.
-              </>
+              </p>
             )
           }
-        </p>
-      </div>
-    </div>
+        </div>
+        <a
+          href={item.source.url}
+          rel="noopener"
+          class="inline-flex min-h-11 items-center rounded-lg bg-slate-900 px-4 text-sm font-semibold text-white hover:bg-slate-700"
+          >{item.source.label} →</a
+        >
+      </section>
+    </article>
 
-    {
-      relatedServices.length > 0 && (
-        <section class="mt-12">
-          <h2 class="text-xl font-bold tracking-tight text-slate-900">Related checks</h2>
-          <div class="mt-4 grid gap-4 sm:grid-cols-2">
-            {relatedServices.map((s) => <ServiceCard service={s} />)}
-          </div>
-        </section>
-      )
-    }
-
-    {
-      otherNews.length > 0 && (
-        <section class="mt-12 border-t border-slate-200 pt-8">
-          <h2 class="text-xl font-bold tracking-tight text-slate-900">More post-quantum news</h2>
-          <ul class="mt-4 space-y-3">
-            {
-              otherNews.map((other) => (
+    <aside class="flex w-full flex-[1_1_17rem] flex-col gap-5 lg:mt-8 lg:max-w-xs">
+      {
+        relatedServices.length > 0 && (
+          <section aria-labelledby="related" class:list={[card, "p-6"]}>
+            <h2 id="related" class="font-bold">
+              Related checks
+            </h2>
+            <ul class="mt-2 divide-y divide-slate-100">
+              {relatedServices.map((s) => (
                 <li>
-                  <a
-                    href={newsHref(other)}
-                    class="block rounded-xl border border-slate-200 bg-white p-4 transition hover:border-accent-strong"
-                  >
-                    <p class="text-xs text-slate-500">
-                      <time datetime={other.date}>{formatDate(other.date)}</time> · {other.badge}
-                    </p>
-                    <p class="mt-1 font-semibold text-slate-900">{other.title}</p>
+                  <a href={serviceHref(s)} class="flex min-h-11 items-center justify-between text-[15px] hover:underline underline-offset-2">
+                    {s.name}
+                    <span aria-hidden="true" class="text-slate-400">
+                      →
+                    </span>
                   </a>
                 </li>
-              ))
-            }
-          </ul>
-          <p class="mt-4 text-sm">
-            <a href="/news/" class="font-medium text-slate-700 underline underline-offset-2 hover:text-slate-900">
-              ← All post-quantum news
+              ))}
+            </ul>
+          </section>
+        )
+      }
+      {
+        otherNews.length > 0 && (
+          <section aria-labelledby="more" class:list={[card, "p-6"]}>
+            <h2 id="more" class="font-bold">
+              More news
+            </h2>
+            <ul class="mt-3 space-y-4">
+              {otherNews.map((other) => (
+                <li>
+                  <p class="text-xs text-slate-500">
+                    <time datetime={other.date}>{formatDate(other.date)}</time> · {other.badge}
+                  </p>
+                  <a href={newsHref(other)} class="mt-0.5 block leading-snug font-semibold hover:underline underline-offset-2">
+                    {other.title}
+                  </a>
+                </li>
+              ))}
+            </ul>
+            <a href="/news/" class="mt-4 inline-block text-sm font-semibold underline underline-offset-2">
+              All news →
             </a>
-          </p>
-        </section>
-      )
-    }
-  </article>
+          </section>
+        )
+      }
+    </aside>
+  </div>
 </Layout>
+
+<script>
+  for (const button of document.querySelectorAll<HTMLButtonElement>("[data-copy]")) {
+    button.hidden = false;
+    button.addEventListener("click", async () => {
+      await navigator.clipboard.writeText(button.closest("div")!.nextElementSibling!.textContent ?? "");
+      button.textContent = "Copied";
+      setTimeout(() => (button.textContent = "Copy"), 2000);
+    });
+  }
+</script>

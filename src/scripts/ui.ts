@@ -2,6 +2,7 @@
 // with text nodes, never as HTML, so API data cannot inject markup.
 
 import { SEVERITY_LABEL, SEVERITY_ORDER, type Finding, type Severity } from "../lib/assess";
+import { RATING_TEXT } from "../data/guide";
 import { assessPgpKey, parsePgpKeys, pgpKeyLabel, type PgpKey } from "../lib/openpgp";
 
 export type Child = Node | string | null | false | undefined;
@@ -82,27 +83,63 @@ export function onQuery(check: (q: string, stale: () => boolean) => Promise<void
 }
 
 
-/** Findings as cards, most severe first. */
+/**
+ * Findings as cards, most severe first. The title stays visible and the detail
+ * folds under it; High findings start open because they need action now.
+ */
 export function findingCards(findings: Finding[]): HTMLElement {
   return el(
     "div",
     "mt-3 space-y-3",
     ...[...findings]
       .sort((a, b) => SEVERITY_ORDER.indexOf(a.severity) - SEVERITY_ORDER.indexOf(b.severity))
-      .map((f) =>
-        el(
-          "article",
-          "rounded-xl border border-slate-200 bg-white p-5",
+      .map((f) => {
+        const details = el(
+          "details",
+          "group",
           el(
-            "div",
-            "flex flex-wrap items-center gap-2",
+            "summary",
+            "flex cursor-pointer list-none flex-wrap items-center gap-2 p-5 [&::-webkit-details-marker]:hidden",
             badge(f.severity),
             el("h3", "font-semibold", f.title),
             f.count > 0 && el("span", "text-sm text-slate-500", `${f.count} key${f.count === 1 ? "" : "s"}`),
+            plusIcon("ml-auto"),
           ),
-          el("p", "mt-2 text-sm leading-relaxed text-slate-700", ...richText(f.detail)),
-        ),
-      ),
+          el("p", "-mt-2 px-5 pb-5 text-sm leading-relaxed text-slate-700", ...richText(f.detail)),
+        ) as HTMLDetailsElement;
+        details.open = f.severity === "high";
+        return el("article", "rounded-xl border border-slate-200 bg-white", details);
+      }),
+  );
+}
+
+/** One line under a report's headline that says what its overall rating means, with a link to all ratings. */
+export function ratingNote(s: Severity): HTMLElement | null {
+  if (s !== "high" && s !== "moderate") return null;
+  const link = el("a", "underline underline-offset-2", "What the ratings mean");
+  link.setAttribute("href", "/learn/#ratings");
+  return el("p", "mt-2 text-sm text-white/90", `${SEVERITY_LABEL[s]}: ${RATING_TEXT[s]} `, link);
+}
+
+/** The "+" that turns into "×" when its <details> opens. */
+function plusIcon(extra = ""): HTMLElement {
+  const plus = el("span", `${extra} text-slate-400 transition group-open:rotate-45`, "+");
+  plus.setAttribute("aria-hidden", "true");
+  return plus;
+}
+
+/** The scope notes at the end of a report, folded under "What this report means". */
+export function aboutReport(...children: Child[]): HTMLElement {
+  return el(
+    "details",
+    "group mt-8 rounded-xl border border-slate-200 bg-slate-50 text-sm leading-relaxed text-slate-600",
+    el(
+      "summary",
+      "flex cursor-pointer list-none items-center justify-between gap-4 p-5 font-semibold text-slate-900 [&::-webkit-details-marker]:hidden",
+      "What this report means",
+      plusIcon(),
+    ),
+    el("div", "-mt-3 px-5 pb-5", ...children),
   );
 }
 

@@ -52,10 +52,10 @@ const checks = [
 
 <Layout title="Privacy policy" description={description} jsonLd={jsonLd}>
   <section class="bg-ink pb-14 pt-12 text-white">
-    <div class="mx-auto max-w-3xl px-4 sm:px-6">
+    <div class="page">
       <Breadcrumbs items={crumbs} />
       <h1 class="text-3xl font-extrabold tracking-tight sm:text-4xl">Privacy policy</h1>
-      <p class="mt-3 text-slate-300">
+      <p class="mt-3 max-w-3xl text-slate-300">
         No accounts, no cookies, no database. We count page views without cookies, and we never store what you check.
         For most checks, your browser asks the public service directly and we receive nothing. The website and SSH
         server checks send only the hostname to our server.
@@ -64,7 +64,7 @@ const checks = [
     </div>
   </section>
 
-  <article class="mx-auto max-w-3xl space-y-10 px-4 py-12 leading-relaxed text-slate-700 sm:px-6">
+  <article class="page space-y-10 py-12 leading-relaxed text-slate-700 *:max-w-3xl">
     <section>
       <h2 class="text-xl font-bold tracking-tight text-slate-900">Page-view statistics</h2>
       <p class="mt-3">

@@ -2,7 +2,7 @@
 
 import { SEVERITY_LABEL } from "../lib/assess";
 import { checkBrowser, type BrowserResult } from "../lib/browser";
-import { el, richText, section, SEV_STYLE, show, stat } from "./ui";
+import { el, ratingNote, richText, section, SEV_STYLE, show, stat } from "./ui";
 
 const ADVICE: Record<BrowserResult["severity"], string[]> = {
   none: [
@@ -23,6 +23,7 @@ function render(r: BrowserResult): HTMLElement {
     `rounded-2xl p-6 text-white ${SEV_STYLE[r.severity].banner}`,
     el("p", "text-sm font-semibold tracking-wide text-white/80 uppercase", `Overall: ${SEVERITY_LABEL[r.severity]}`),
     el("h2", "mt-1 text-2xl font-extrabold sm:text-3xl", r.title),
+    ratingNote(r.severity),
   );
   const stats = el(
     "div",

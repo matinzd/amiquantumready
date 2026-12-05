@@ -45,6 +45,8 @@ describe("NEWS data invariants", () => {
       expect(item.title.length).toBeLessThanOrEqual(110);
       expect(item.source.url).toMatch(/^https:\/\//);
       expect(item.body.length).toBeGreaterThan(0);
+      for (const text of Object.values(item.brief)) expect(text.length).toBeGreaterThan(20);
+      if (item.actionBy) expect(item.actionBy).toMatch(ISO_DATE);
       for (const id of item.relatedChecks ?? []) {
         expect(AVAILABLE_IDS.has(id)).toBe(true);
       }
@@ -148,6 +150,7 @@ describe("RSS 2.0 feed generator", () => {
       title: `A & B < "C" > 'D'`,
       description: "A test description that is sufficiently long for validation checks in unit tests.",
       body: ["Body with <tag> & \"quotes\"."],
+      brief: { what: "What", who: "Who", todo: "To do" },
       source: { label: "Source & link", url: "https://example.com/?a=1&b=2" },
     };
     const xml = buildRssXml([sample]);

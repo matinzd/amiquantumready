@@ -197,7 +197,7 @@ export function buildRssXml(items: NewsItem[] = NEWS): string {
       const link = absoluteUrl(newsHref(item));
       const fullText = [
         ...item.body,
-        ...(item.check ? [item.check.intro, item.check.command, ...item.check.after] : []),
+        ...(item.check ? [item.check.intro, item.check.command, ...item.check.steps, item.check.limits ?? ""].filter(Boolean) : []),
         `${item.source.label}: ${item.source.url}`,
       ].join("\n\n");
       return [
@@ -260,6 +260,7 @@ export function buildLlmsTxt(): string {
     "## Project",
     "",
     `- [Homepage](${SITE.url}/)`,
+    `- [Learn: why it matters, ratings, algorithms and FAQ](${absoluteUrl("/learn/")})`,
     `- [Privacy policy](${absoluteUrl("/privacy/")})`,
     `- [Source code](${SITE.repo})`,
     `- [Sitemap](${absoluteUrl("/sitemap-index.xml")})`,

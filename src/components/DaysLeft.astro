@@ -1,0 +1,19 @@
+---
+// "· 100 days left" after a deadline. Filled in the browser, and hidden without JavaScript, so a static build never shows an old count.
+interface Props {
+  date: string;
+  class?: string;
+}
+const { date, class: className } = Astro.props;
+---
+
+<span data-until={date} class:list={["font-medium whitespace-nowrap text-amber-700", className]} hidden></span>
+
+<script>
+  import { daysLeftText, daysUntil } from "../lib/days";
+
+  for (const el of document.querySelectorAll<HTMLElement>("[data-until]")) {
+    el.textContent = `· ${daysLeftText(daysUntil(el.dataset.until!, new Date()))}`;
+    el.hidden = false;
+  }
+</script>

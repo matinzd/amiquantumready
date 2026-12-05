@@ -128,6 +128,8 @@ src/
   components/           AccountCheck (page shared by code hosts), Breadcrumbs,
                         SearchForm, ServiceCard, FaqSection, Notice, Logo,
                         NoScriptNote (shown on check pages without JavaScript)
+  pages/learn.astro            Background for all checks: why it matters, ratings, algorithm table,
+                               methodology, FAQ (with FAQPage JSON-LD) and CIRG. The home page links here.
   pages/check/<id>.astro       One page per available check
   pages/check/[service].astro  "Coming soon" page for every other service
   pages/api/tls.ts, ssh.ts     POST endpoints for the server checks, rendered on demand

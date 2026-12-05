@@ -1,0 +1,171 @@
+---
+// Background and reference material, moved off the home page so the home page
+// only checks. Section ids are linked from the home page, nav and reports.
+import Layout from "../layouts/Layout.astro";
+import Breadcrumbs from "../components/Breadcrumbs.astro";
+import FaqSection from "../components/FaqSection.astro";
+import { SITE } from "../config/site";
+import { CIRG } from "../data/awareness";
+import { ALGORITHM_ROWS, FAQS, faqJsonLd, NIST_STANDARDS, RATING_TEXT } from "../data/guide";
+import { SEVERITY_LABEL, SEVERITY_ORDER } from "../lib/assess";
+import { breadcrumbJsonLd, graphJsonLd, webPageJsonLd } from "../lib/seo";
+
+const title = "Learn about post-quantum readiness";
+const description =
+  "Why quantum-vulnerable keys matter, how Am I Quantum Ready rates them, which algorithms are affected, and the post-quantum alternatives.";
+const crumbs = [
+  { name: "Home", path: "/" },
+  { name: "Learn", path: "/learn/" },
+];
+const jsonLd = graphJsonLd(webPageJsonLd({ name: title, path: "/learn/", description }), faqJsonLd(FAQS.home), breadcrumbJsonLd(crumbs));
+
+const maintainer = SITE.repo.split("/").slice(0, -1).join("/");
+const DOT = { high: "bg-sev-high", moderate: "bg-sev-moderate", info: "bg-sev-info", none: "bg-sev-none" } as const;
+const toc = [
+  { id: "quantum", label: "Why it matters" },
+  { id: "ratings", label: "How we rate" },
+  { id: "algorithms", label: "Algorithms" },
+  { id: "methodology", label: "Methodology" },
+  { id: "faq", label: "Common questions" },
+  { id: "stay-informed", label: "Stay informed" },
+];
+const link = "font-medium text-slate-900 underline underline-offset-2";
+---
+
+<Layout title={title} description={description} jsonLd={jsonLd}>
+  <section class="bg-ink pb-14 pt-12 text-white">
+    <div class="page stagger">
+      <Breadcrumbs items={crumbs} />
+      <h1 class="text-3xl font-extrabold tracking-tight sm:text-4xl">Learn</h1>
+      <p class="mt-3 max-w-2xl text-slate-300">The background behind every check, in one place.</p>
+    </div>
+  </section>
+
+  <div class="page flex flex-col gap-10 py-12 lg:flex-row lg:items-start">
+    <nav aria-label="On this page" class="lg:sticky lg:top-24 lg:w-56 lg:shrink-0">
+      <ul class="flex flex-wrap gap-2 text-sm lg:flex-col lg:gap-1">
+        {
+          toc.map((t) => (
+            <li>
+              <a href={`#${t.id}`} class="block rounded-lg border border-slate-200 bg-white px-3 py-2 text-slate-700 transition hover:border-slate-400 hover:text-slate-900 lg:border-0 lg:bg-transparent">
+                {t.label}
+              </a>
+            </li>
+          ))
+        }
+      </ul>
+    </nav>
+
+    <div class="min-w-0 max-w-3xl flex-1 space-y-16">
+      <section id="quantum" class="scroll-mt-24">
+        <h2 class="text-2xl font-bold tracking-tight">Quantum-vulnerable does not mean broken</h2>
+        <div class="mt-4 space-y-4 leading-relaxed text-slate-700">
+          <p>
+            Most of today's public-key cryptography (RSA, ECDSA, Ed25519, Diffie-Hellman) relies on math problems that
+            normal computers cannot solve in practice. A large enough quantum computer running <em>Shor's algorithm</em>{" "}
+            could solve them.
+          </p>
+          <p>
+            No such quantum computer exists today. When we call a key <strong>quantum-vulnerable</strong>, it means the
+            key could be broken in the future, not that it is broken now.
+          </p>
+          <p>
+            It still matters today. Public keys are public, and anything you encrypt now could be recorded and decrypted
+            later. Moving to post-quantum cryptography takes years, so it helps to know where you depend on these
+            algorithms.
+          </p>
+        </div>
+      </section>
+
+      <section id="ratings" class="scroll-mt-24">
+        <h2 class="text-2xl font-bold tracking-tight">How we rate findings</h2>
+        <ul class="mt-4 divide-y divide-slate-200 rounded-xl border border-slate-200 bg-white">
+          {
+            SEVERITY_ORDER.map((s) => (
+              <li class="flex gap-3 p-4">
+                <span class:list={["mt-1.5 size-3 shrink-0 rounded-full", DOT[s]]} />
+                <p>
+                  <span class="font-semibold">{SEVERITY_LABEL[s]}</span>
+                  <span class="text-slate-600"> · {RATING_TEXT[s]}</span>
+                </p>
+              </li>
+            ))
+          }
+        </ul>
+        <p class="mt-4 text-sm text-slate-600">
+          A scan only sees a small part of your footprint. We never call an account quantum-safe.
+        </p>
+      </section>
+
+      <section id="algorithms" class="scroll-mt-24">
+        <h2 class="text-2xl font-bold tracking-tight">Which algorithms are quantum-vulnerable?</h2>
+        <p class="mt-2 text-slate-600">What each check reads, the algorithms it rates as quantum-vulnerable, and the post-quantum alternative.</p>
+        <div class="mt-6 overflow-x-auto rounded-xl border border-slate-200 bg-white">
+          <table class="w-full min-w-2xl text-left text-sm">
+            <thead class="bg-slate-50 text-slate-500">
+              <tr>
+                <th scope="col" class="px-4 py-2 font-medium">What is checked</th>
+                <th scope="col" class="px-4 py-2 font-medium">Quantum-vulnerable algorithms</th>
+                <th scope="col" class="px-4 py-2 font-medium">Post-quantum alternative</th>
+              </tr>
+            </thead>
+            <tbody class="divide-y divide-slate-100">
+              {
+                ALGORITHM_ROWS.map((r) => (
+                  <tr class="align-top">
+                    <th scope="row" class="px-4 py-3 font-medium">
+                      <a href={r.href} class="underline underline-offset-2 hover:text-slate-600">{r.check}</a>
+                    </th>
+                    <td class="px-4 py-3 text-slate-700">{r.vulnerable}</td>
+                    <td class="px-4 py-3 text-slate-700">{r.postQuantum}</td>
+                  </tr>
+                ))
+              }
+            </tbody>
+          </table>
+        </div>
+      </section>
+
+      <section id="methodology" class="scroll-mt-24">
+        <h2 class="text-2xl font-bold tracking-tight">Methodology</h2>
+        <div class="mt-4 space-y-4 leading-relaxed text-slate-700">
+          <p>
+            Each check reads public keys, identifies the algorithm and key size, and applies fixed rules. Keys that are
+            weak today get a High rating: DSA, RSA below 2048 bits (NIST SP 800-131A), and DNSSEC algorithms that IANA
+            says must not be used for signing. RSA, ECDSA and Ed25519 keys get a Moderate rating, because Shor's
+            algorithm could break them on a large quantum computer. OpenPGP rules follow RFC 9580 and RFC 9980.
+          </p>
+          <p>
+            The post-quantum alternatives are the NIST standards{" "}
+            {
+              NIST_STANDARDS.map((s, i) => (
+                <>
+                  <a href={s.url} rel="noopener" class={link}>{s.id}</a> ({s.name}, for {s.use}){i < NIST_STANDARDS.length - 2 ? ", " : i === NIST_STANDARDS.length - 2 ? " and " : "."}
+                </>
+              ))
+            }
+          </p>
+          <p>
+            The project is open source. The rules and their sources are in the{" "}
+            <a href={SITE.repo} rel="noopener" class={link}>GitHub repository</a>, maintained by{" "}
+            <a href={maintainer} rel="noopener" class={link}>{maintainer.split("/").pop()}</a>.
+            A scan only sees public keys, so we never call an account quantum-safe.
+          </p>
+        </div>
+      </section>
+
+      <FaqSection faqs={FAQS.home} />
+
+      <section id="stay-informed" class="scroll-mt-24 rounded-2xl bg-ink-soft p-8 text-white">
+        <p class="font-mono text-sm tracking-widest text-accent uppercase">Stay informed</p>
+        <h2 class="mt-3 text-2xl font-bold">{CIRG.name}</h2>
+        <p class="mt-3 text-slate-300">“{CIRG.description}”</p>
+        <p class="mt-3 text-sm text-slate-400">{CIRG.status}</p>
+        <div class="mt-6 flex flex-wrap items-center gap-x-4 gap-y-3">
+          <a href={CIRG.url} rel="noopener" class="inline-block rounded-lg bg-accent px-5 py-2.5 font-semibold text-ink transition hover:bg-white">Visit cirg.org →</a>
+          <a href={CIRG.statement.url} rel="noopener" class="font-semibold text-white underline underline-offset-4 transition hover:text-accent">Read the first statement →</a>
+        </div>
+      </section>
+    </div>
+  </div>
+</Layout>
