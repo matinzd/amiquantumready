@@ -56,6 +56,23 @@ The name and domain appear in several places:
 - `public/site.webmanifest`
 - `design/og-image.html` (then re-render `public/og-image.png` at 1200x630)
 
+## Changing the logo
+
+The logo is drawn in `public/favicon.svg`, `src/components/Logo.astro` and `design/og-image.html`. Keep the three in sync, then make the other icons from the SVG again:
+
+```sh
+# Full-bleed square for iOS and the web manifest: no rounded corners, no edge line
+sed -E 's|<rect width="64" height="64" rx="14" fill="#0b1220"/><rect [^>]*/>|<rect width="64" height="64" fill="#0b1220"/>|' public/favicon.svg > /tmp/square.svg
+rsvg-convert -w 180 -h 180 /tmp/square.svg -o public/apple-touch-icon.png
+rsvg-convert -w 192 -h 192 /tmp/square.svg -o public/icon-192.png
+rsvg-convert -w 512 -h 512 /tmp/square.svg -o public/icon-512.png
+for s in 16 32 48; do rsvg-convert -w $s -h $s public/favicon.svg -o /tmp/fav-$s.png; done
+magick /tmp/fav-16.png /tmp/fav-32.png /tmp/fav-48.png public/favicon.ico
+"/Applications/Google Chrome.app/Contents/MacOS/Google Chrome" --headless=new --hide-scrollbars \
+  --force-device-scale-factor=1 --window-size=1200,630 --virtual-time-budget=5000 \
+  --screenshot=public/og-image.png "file://$PWD/design/og-image.html"
+```
+
 ## Deployment and search engines
 
 - Vercel deploys every push to `main`. The pages are static (`dist/client/`), and the two endpoints in `src/pages/api/` run as one Vercel Function.
