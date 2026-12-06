@@ -5,13 +5,16 @@ import FaqSection from "../../components/FaqSection.astro";
 import { FAQS, faqJsonLd } from "../../data/guide";
 import SearchForm from "../../components/SearchForm.astro";
 import NoScriptNote from "../../components/NoScriptNote.astro";
+import { getEntry } from "astro:content";
 import { SERVICES } from "../../data/services";
-import { NEWS, newsHref } from "../../data/awareness";
+import { newsHref } from "../../data/awareness";
 import { breadcrumbJsonLd, graphJsonLd, webApplicationJsonLd } from "../../lib/seo";
 
 const service = SERVICES.find((s) => s.id === "websites")!;
 // The report links its Chrome P-256 card to this news item.
-const chromeNews = newsHref(NEWS.find((n) => n.id === "chrome-p256-ca-distrust")!);
+const chromeEntry = await getEntry("news", "chrome-p256-ca-distrust");
+if (!chromeEntry) throw new Error('Missing news entry "chrome-p256-ca-distrust"');
+const chromeNews = newsHref(chromeEntry);
 const title = "Website TLS quantum check";
 const description =
   "Free website TLS quantum check: post-quantum key exchange (X25519MLKEM768), TLS version, the certificate chain to its root, and Chrome's P-256 CA change.";

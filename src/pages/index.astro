@@ -5,7 +5,8 @@ import ServiceCard from "../components/ServiceCard.astro";
 import Notice from "../components/Notice.astro";
 import { SITE } from "../config/site";
 import { SERVICES } from "../data/services";
-import { CIRG, NEWS } from "../data/awareness";
+import { CIRG } from "../data/awareness";
+import { getNews } from "../data/news";
 import { graphJsonLd, webApplicationJsonLd } from "../lib/seo";
 
 // The questions and answers, with their FAQPage data, are on /learn/.
@@ -45,7 +46,7 @@ const learnLinks = [
   </section>
 
   <div class="mx-auto -mt-8 max-w-4xl px-4 sm:px-6">
-    <Notice item={NEWS[0]} />
+    <Notice item={(await getNews())[0]} />
     <p class="mt-3 text-right text-sm">
       <a href="/news/" class="font-medium text-slate-700 underline underline-offset-2 hover:text-slate-900">All post-quantum news →</a>
     </p>

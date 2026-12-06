@@ -1,0 +1,45 @@
+---
+# Summary of https://blog.google/security/keeping-https-connections-safe-in-chrome/. Keep it close to the source.
+date: "2026-12-03"
+order: 1
+badge: Browser change
+title: Chrome plans to stop trusting P-256 certificate authorities on March 15, 2027
+seoTitle: Chrome to distrust P-256 CAs on March 15, 2027
+description: Chrome intends to stop trusting ECDSA P-256 certificate authority keys on March 15, 2027. Learn what is affected and how to check your chain with OpenSSL.
+keywords: [Chrome, P-256, ECDSA, certificate authority, HTTPS, post-quantum cryptography, Merkle Tree Certificates, OpenSSL]
+relatedChecks: [websites, browser, domain]
+actionBy: "2027-03-15"
+brief:
+  what: Chrome stops trusting certificate authority (CA) keys that use ECDSA P-256.
+  who: Websites whose certificate chains to a P-256 CA. The rule is about the CA keys in the chain, not your server's own key.
+  todo: If a CA in your chain uses P-256, ask your CA or hosting provider for a replacement certificate.
+source:
+  label: Read Google's announcement
+  url: https://blog.google/security/keeping-https-connections-safe-in-chrome/
+---
+
+On December 3, 2026, the Chrome Security Team announced that, as of March 15, 2027, Chrome intends to stop trusting certificate authority (CA) keys that use ECDSA P-256. A website whose certificate chains to a P-256 CA will need a new certificate to stay trusted by default in Chrome.
+
+The rule is about the CA keys in the chain, not your server's own key. Google still strongly recommends that website operators also move their own server keys away from P-256, and use hybrid post-quantum key exchange (X25519MLKEM768). Google does not give a reason for the change. It says that it wants to move the web to post-quantum cryptography faster, “to reflect increased urgency”. The post does not name the Chrome versions or platforms.
+
+If a CA in your chain uses a P-256 key, ask your CA or hosting provider for a replacement certificate before March 15, 2027. The new certificate must come from a CA that does not use a P-256 key, ideally one that is CNSA 1.0 compliant. Google says it has contacted all CAs with affected keys.
+
+This change does not make certificates post-quantum. For that, Google says the web needs Merkle Tree Certificates (MTCs). Chrome will support them, and Google is working with CAs to make them available very early in 2027.
+
+<Check title="Check your site" service="websites">
+
+1. To check by hand, run this command with OpenSSL 3.0 or later. Replace `example.com` with your domain.
+
+   <Terminal command="openssl s_client -connect example.com:443 -servername example.com </dev/null 2>/dev/null | grep -E '^ *[0-9]+ s:|a:PKEY'" />
+
+2. Each line that starts with a number is one certificate. Certificate 0 is your own. Certificates 1 and higher are CAs.
+
+3. If an `a:PKEY` line under a CA shows `prime256v1` (or `256 bit` with an EC key), that CA uses P-256.
+
+<Limits>
+
+The command shows only the certificates your server sends. It usually does not show the root CA, and Chrome can build a different chain. If you are not sure, ask your CA. The `openssl` on macOS is LibreSSL, which does not show key types; install OpenSSL, for example with Homebrew. Our website check reads the chain your server sends and flags P-256 CA keys.
+
+</Limits>
+
+</Check>

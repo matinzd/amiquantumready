@@ -36,3 +36,17 @@ test("an article without a deadline shows its publish date", async ({ page }) =>
   await expect(glance.getByText("Published")).toBeVisible();
   await expect(page.locator("[data-until]")).toHaveCount(0);
 });
+
+test("the built RSS feed carries clean HTML with absolute links", async ({ request }) => {
+  const res = await request.get("/rss.xml");
+  expect(res.status()).toBe(200);
+  const xml = await res.text();
+  expect(xml).toContain("<rss version=\"2.0\"");
+  expect(xml).toContain("https://amiquantumready.org/news/chrome-p256-ca-distrust/");
+  expect(xml).toContain("https://amiquantumready.org/news/tailscale-pq-wireguard/");
+  expect(xml).toContain("https://amiquantumready.org/check/websites/");
+  expect(xml).not.toContain("data-astro-cid");
+  expect(xml).not.toContain("&lt;script");
+  expect(xml).not.toContain("&lt;button");
+  expect(xml).not.toContain("href=&quot;/");
+});

@@ -2,7 +2,7 @@
 // Kept pure (no DOM or Astro runtime imports) so everything is unit-tested.
 
 import { SITE } from "../config/site";
-import { CIRG, NEWS, newsHref, type NewsItem } from "../data/awareness";
+import { CIRG, latestNewsDate, newsHref, type NewsItem } from "../data/awareness";
 import { ALGORITHM_ROWS, NIST_STANDARDS } from "../data/guide";
 import { SERVICES, serviceHref } from "../data/services";
 
@@ -179,27 +179,38 @@ function escapeXml(text: string): string {
     .replace(/'/g, "&apos;");
 }
 
+/** Escapes text for HTML embedded inside XML (`&#39;` is safer than `&apos;` in older feed readers). */
+function escapeHtml(text: string): string {
+  return text
+    .replace(/&/g, "&amp;")
+    .replace(/</g, "&lt;")
+    .replace(/>/g, "&gt;")
+    .replace(/"/g, "&quot;")
+    .replace(/'/g, "&#39;");
+}
+
+/** Rewrites site-relative `href`/`src` and fragment-only `href` links in rendered HTML for RSS readers. */
+export function absolutizeRssHtml(html: string, itemUrl: string): string {
+  return html
+    .replace(/\b(href|src)="\/(?!\/)/g, `$1="${SITE.url}/`)
+    .replace(/\bhref="#/g, `href="${itemUrl}#`);
+}
+
 function isoToRfc822(iso: string): string {
   return new Date(`${iso}T00:00:00Z`).toUTCString();
 }
 
-/** Generates a valid RSS 2.0 XML feed for `NEWS`. */
-export function buildRssXml(items: NewsItem[] = NEWS): string {
+/** Generates a valid RSS 2.0 XML feed. `html` is each item's rendered article, carried as the description. */
+export function buildRssXml(items: (NewsItem & { html: string })[]): string {
   const feedUrl = absoluteUrl("/rss.xml");
   const newsUrl = absoluteUrl("/news/");
-  const lastDate = items.reduce((max, item) => {
-    const d = item.updated ?? item.date;
-    return d > max ? d : max;
-  }, "2026-11-30");
+  const lastDate = latestNewsDate(items) || "2026-11-30";
 
   const entries = items
     .map((item) => {
       const link = absoluteUrl(newsHref(item));
-      const fullText = [
-        ...item.body,
-        ...(item.check ? [item.check.intro, item.check.command, ...item.check.steps, item.check.limits ?? ""].filter(Boolean) : []),
-        `${item.source.label}: ${item.source.url}`,
-      ].join("\n\n");
+      const bodyHtml = absolutizeRssHtml(item.html, link);
+      const fullText = `${bodyHtml}\n<p><a href="${escapeHtml(item.source.url)}">${escapeHtml(item.source.label)}</a></p>`;
       return [
         "    <item>",
         `      <title>${escapeXml(item.title)}</title>`,
@@ -231,7 +242,7 @@ export function buildRssXml(items: NewsItem[] = NEWS): string {
 }
 
 /** Generates `/llms.txt` from the site's structured data so AI search tools stay in sync. */
-export function buildLlmsTxt(): string {
+export function buildLlmsTxt(news: NewsItem[]): string {
   const available = SERVICES.filter((s) => s.status === "available");
   const lines = [
     `# ${SITE.name}`,
@@ -246,7 +257,7 @@ export function buildLlmsTxt(): string {
     "",
     `- [All post-quantum news](${absoluteUrl("/news/")})`,
     `- [RSS feed](${absoluteUrl("/rss.xml")})`,
-    ...NEWS.map((item) => `- [${item.title}](${absoluteUrl(newsHref(item))}) (${item.date}): ${item.description}`),
+    ...news.map((item) => `- [${item.title}](${absoluteUrl(newsHref(item))}) (${item.date}): ${item.description}`),
     "",
     "## Algorithms and post-quantum alternatives",
     "",

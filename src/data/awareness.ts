@@ -1,5 +1,9 @@
-// Time-sensitive news. Add new items to the top of NEWS, and update an item's text when the situation changes.
+// News items are MDX files in src/content/news/<id>.mdx: metadata in the frontmatter, the article in the body.
 // Each item must cite a primary source (the organization that made the decision), not news coverage.
+// This module stays free of Astro runtime imports, so astro.config.mjs and unit tests can use it.
+
+import { z } from "astro/zod";
+import { SERVICES } from "./services";
 
 export const CIRG = {
   name: "Cryptography Incident Review Group (CIRG)",
@@ -16,159 +20,57 @@ export const CIRG = {
   },
 };
 
-export interface NewsItem {
-  /** Slug for /news/<id>/. Do not change it after publishing, because links point to it. */
-  id: string;
-  /** Date of the event (YYYY-MM-DD). */
-  date: string;
-  /** Date we last changed the text, if after `date`. */
-  updated?: string;
-  badge: string;
-  title: string;
-  /** Shorter title for `<title>` and social previews when `title` is long. */
-  seoTitle?: string;
-  /** Concise meta description (~150 chars) for search results and social cards. */
-  description: string;
-  /** Topic keywords for NewsArticle structured data. */
-  keywords?: string[];
-  /** Service IDs from `src/data/services.ts` relevant to this news item. */
-  relatedChecks?: string[];
-  /** The first paragraph is the summary shown on the homepage and news index. */
-  body: string[];
-  /** The key facts, shown in short on /news/ and as "At a glance" on the item's page. */
-  brief: { what: string; who: string; todo: string };
-  /** The date by which readers must act (YYYY-MM-DD), if there is one. Shown with the days left. */
-  actionBy?: string;
-  /**
-   * Optional shell command for readers to check themselves: text before it, numbered steps after it, and its limits.
-   * `service` is the ID of a check on this site that does the same, shown first.
-   */
-  check?: { service?: string; intro: string; command: string; steps: string[]; limits?: string };
-  source: { label: string; url: string };
-}
+const isoDate = z
+  .string()
+  .regex(/^\d{4}-\d{2}-\d{2}$/, "use YYYY-MM-DD in quotes")
+  .refine(
+    (s) => {
+      const d = new Date(`${s}T00:00:00Z`);
+      return !Number.isNaN(d.getTime()) && d.toISOString().slice(0, 10) === s;
+    },
+    { message: "must be a valid calendar date" },
+  );
+const availableChecks = SERVICES.filter((s) => s.status === "available").map((s) => s.id);
 
-// Newest first.
-export const NEWS: NewsItem[] = [
-  // Summary of https://blog.google/security/keeping-https-connections-safe-in-chrome/. Keep it close to the source.
-  {
-    id: "chrome-p256-ca-distrust",
-    date: "2026-12-03",
-    badge: "Browser change",
-    title: "Chrome plans to stop trusting P-256 certificate authorities on March 15, 2027",
-    seoTitle: "Chrome to distrust P-256 CAs on March 15, 2027",
-    description:
-      "Chrome intends to stop trusting ECDSA P-256 certificate authority keys on March 15, 2027. Learn what is affected and how to check your chain with OpenSSL.",
-    keywords: [
-      "Chrome",
-      "P-256",
-      "ECDSA",
-      "certificate authority",
-      "HTTPS",
-      "post-quantum cryptography",
-      "Merkle Tree Certificates",
-      "OpenSSL",
-    ],
-    relatedChecks: ["websites", "browser", "domain"],
-    actionBy: "2027-03-15",
-    brief: {
-      what: "Chrome stops trusting certificate authority (CA) keys that use ECDSA P-256.",
-      who: "Websites whose certificate chains to a P-256 CA. The rule is about the CA keys in the chain, not your server's own key.",
-      todo: "If a CA in your chain uses P-256, ask your CA or hosting provider for a replacement certificate.",
-    },
-    body: [
-      "On December 3, 2026, the Chrome Security Team announced that, as of March 15, 2027, Chrome intends to stop trusting certificate authority (CA) keys that use ECDSA P-256. A website whose certificate chains to a P-256 CA will need a new certificate to stay trusted by default in Chrome.",
-      "The rule is about the CA keys in the chain, not your server's own key. Google still strongly recommends that website operators also move their own server keys away from P-256, and use hybrid post-quantum key exchange (X25519MLKEM768). Google does not give a reason for the change. It says that it wants to move the web to post-quantum cryptography faster, “to reflect increased urgency”. The post does not name the Chrome versions or platforms.",
-      "If a CA in your chain uses a P-256 key, ask your CA or hosting provider for a replacement certificate before March 15, 2027. The new certificate must come from a CA that does not use a P-256 key, ideally one that is CNSA 1.0 compliant. Google says it has contacted all CAs with affected keys.",
-      "This change does not make certificates post-quantum. For that, Google says the web needs Merkle Tree Certificates (MTCs). Chrome will support them, and Google is working with CAs to make them available very early in 2027.",
-    ],
-    check: {
-      service: "websites",
-      intro: "To check by hand, run this command with OpenSSL 3.0 or later. Replace example.com with your domain.",
-      command:
-        "openssl s_client -connect example.com:443 -servername example.com </dev/null 2>/dev/null | grep -E '^ *[0-9]+ s:|a:PKEY'",
-      steps: [
-        "Each line that starts with a number is one certificate. Certificate 0 is your own. Certificates 1 and higher are CAs.",
-        "If an a:PKEY line under a CA shows prime256v1 (or 256 bit with an EC key), that CA uses P-256.",
-      ],
-      limits:
-        "The command shows only the certificates your server sends. It usually does not show the root CA, and Chrome can build a different chain. If you are not sure, ask your CA. The openssl on macOS is LibreSSL, which does not show key types; install OpenSSL, for example with Homebrew. Our website check reads the chain your server sends and flags P-256 CA keys.",
-    },
-    source: { label: "Read Google's announcement", url: "https://blog.google/security/keeping-https-connections-safe-in-chrome/" },
-  },
-  // Summary of NSA Cybersecurity Advisory PP-26-4956. Keep it close to the source.
-  {
-    id: "nsa-immediate-actions-pqc",
-    date: "2026-12-01",
-    badge: "Government advisory",
-    title: "NSA publishes immediate actions to push toward post-quantum cryptography",
-    seoTitle: "NSA advisory: immediate actions for PQC (PP-26-4956)",
-    description:
-      "NSA advisory PP-26-4956 outlines immediate steps toward CNSA 2.0 and post-quantum cryptography: inventory keys, move to TLS 1.3 and upgrade PKI.",
-    keywords: [
-      "NSA",
-      "PP-26-4956",
-      "CNSA 2.0",
-      "post-quantum cryptography",
-      "TLS 1.3",
-      "cryptographic inventory",
-      "PKI",
-      "cybersecurity advisory",
-    ],
-    relatedChecks: ["websites", "ssh-servers", "github", "gitlab", "domain", "browser"],
-    brief: {
-      what: "NSA advisory PP-26-4956 lists immediate steps toward CNSA 2.0 and post-quantum cryptography.",
-      who: "Owners, operators and vendors of National Security Systems, the Defense Industrial Base and critical infrastructure. The first step applies to everyone.",
-      todo: "Make an inventory of where you use public-key cryptography, and move TLS services to TLS 1.3.",
-    },
-    body: [
-      "In December 2026, the U.S. National Security Agency (NSA) released Cybersecurity Advisory PP-26-4956, “Immediate Actions to Push Toward Post-Quantum.” Aimed at owners, operators and vendors of National Security Systems, the Defense Industrial Base and critical infrastructure, it urges organizations to accelerate their transition toward the Commercial National Security Algorithm Suite 2.0 (CNSA 2.0).",
-      "The advisory focuses on practical steps that reduce risk while full post-quantum migrations are built out: inventory where public-key cryptography is used across TLS, IPsec, SSH, PKI, code signing and Wi-Fi; flag deprecated or non-CNSA 2.0 algorithms; move TLS services to TLS 1.3 with approved profiles; and stand up quantum-resistant roots of trust and certificate authorities.",
-      "It also calls for updating software and firmware where possible, prioritizing quantum-resistant firmware signatures and hardware roots of trust in new acquisitions, building cryptographic agility into new systems, and isolating or containing legacy equipment that cannot be upgraded.",
-      "Even if you do not run National Security Systems, the first step is the same: inventory the public keys and protocols you already expose. You can use the checks on this site to audit your public GitHub and GitLab SSH and GPG keys, email PGP keys, domain DNSSEC, website TLS, SSH servers and your browser's TLS key exchange.",
-    ],
-    source: {
-      label: "Read the NSA Cybersecurity Advisory (PDF)",
-      url: "https://media.defense.gov/2026/Dec/01/2004039413/-1/-1/0/CSA_Immediate_Actions_Push_Toward_PQC.PDF",
-    },
-  },
-  // Summary of CIRG statement 1 (https://cirg.org/statements/1/). Keep it close to the source.
-  {
-    id: "cirg-statement-1",
-    date: "2026-11-30",
-    updated: "2026-12-01",
-    badge: "Expert review",
-    title: "CIRG's first statement: no practical break",
-    seoTitle: "CIRG statement 1: no practical break of lattice PQC",
-    description:
-      "CIRG's initial assessment of Anthropic's lattice cryptography findings: no practical break of ML-KEM or ML-DSA, and no verified break of 2048-bit RSA.",
-    keywords: [
-      "CIRG",
-      "lattice cryptography",
-      "ML-KEM",
-      "ML-DSA",
-      "post-quantum cryptography",
-      "Anthropic",
-      "RSA-2048",
-    ],
-    relatedChecks: ["github", "browser", "email"],
-    brief: {
-      what: "CIRG found no practical break of ML-KEM or ML-DSA in Anthropic's lattice results, and no verified break of 2048-bit RSA.",
-      who: "Anyone who uses or plans post-quantum cryptography.",
-      todo: "Continue the move to post-quantum cryptography. Use the highest security level you can, and hybrids.",
-    },
-    body: [
-      "On November 30, 2026, the CIRG published its first statement. It reviews results that Anthropic shared about lattice cryptography, the mathematics behind the post-quantum standards ML-KEM and ML-DSA. The main result is a quantum attack on some structured (module) lattice problems. Applied to the current standards, it needs vastly more computation than the best earlier attacks, which were already far out of reach. CIRG calls its scale “galactic”.",
-      "CIRG recommends continuing the move to post-quantum cryptography, because existing systems can be broken with far fewer quantum resources than this attack needs. It also advises choosing the highest security level each application can support, combining schemes in hybrids, and building systems so that a scheme can be replaced quickly. CIRG expects the attack to be improved, so this is an initial assessment.",
-      "The statement does not report a break of 2048-bit RSA. We still found no published evidence for that claim from social media. Treat it as unverified.",
-    ],
-    source: { label: "Read the full statement", url: CIRG.statement.url },
-  },
-];
+/** The frontmatter of a news item. Dates are quoted strings, so YAML does not turn them into Date objects. */
+export const newsSchema = z
+  .strictObject({
+    /** Date of the event (YYYY-MM-DD). */
+    date: isoDate,
+    /** Date we last changed the text, if after `date`. */
+    updated: isoDate.optional(),
+    /** Orders items with the same `date`: the higher number comes first. */
+    order: z.number().int().default(0),
+    badge: z.string(),
+    title: z.string().max(110),
+    /** Shorter title for `<title>` and social previews when `title` is long. */
+    seoTitle: z.string().optional(),
+    /** Concise meta description for search results and social cards. */
+    description: z.string().min(80).max(160),
+    /** Topic keywords for NewsArticle structured data. */
+    keywords: z.array(z.string()).optional(),
+    /** Service IDs from `src/data/services.ts` relevant to this news item. */
+    relatedChecks: z.array(z.enum(availableChecks as [string, ...string[]])).optional(),
+    /** The key facts, shown in short on /news/ and as "At a glance" on the item's page. Plain text. */
+    brief: z.strictObject({ what: z.string().min(21), who: z.string().min(21), todo: z.string().min(21) }),
+    /** The date by which readers must act (YYYY-MM-DD), if there is one. Shown with the days left. */
+    actionBy: isoDate.optional(),
+    source: z.strictObject({ label: z.string(), url: z.string().regex(/^https:\/\//) }),
+  })
+  .refine((n) => !n.updated || n.updated >= n.date, { message: "updated must not be before date" })
+  .refine((n) => !n.actionBy || n.actionBy >= n.date, { message: "actionBy must not be before date" });
 
-export const newsHref = (item: NewsItem): string => `/news/${item.id}/`;
+/** A news item's metadata. `id` is the file name, and the /news/<id>/ slug: do not change it after publishing. */
+export type NewsItem = z.output<typeof newsSchema> & { id: string };
+
+/** Newest first. Items with the same date are ordered by `order` (higher first), then by `id`. */
+export const sortNews = <T extends NewsItem>(items: T[]): T[] =>
+  [...items].sort((a, b) => b.date.localeCompare(a.date) || b.order - a.order || a.id.localeCompare(b.id));
+
+export const newsHref = (item: Pick<NewsItem, "id">): string => `/news/${item.id}/`;
 
 /** Most recent `updated` or `date` across all news items (YYYY-MM-DD). */
-export function latestNewsDate(items: NewsItem[] = NEWS): string {
+export function latestNewsDate(items: Pick<NewsItem, "date" | "updated">[]): string {
   return items.reduce((latest, item) => {
     const d = item.updated ?? item.date;
     return d > latest ? d : latest;

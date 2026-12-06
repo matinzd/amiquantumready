@@ -1,0 +1,41 @@
+---
+# Summary of https://tailscale.com/blog/pqc-key-exchange, the v1.106 changelog and
+# https://tailscale.com/docs/concepts/post-quantum-cryptography. Keep it close to the sources.
+date: "2026-12-03"
+badge: Product update
+title: Tailscale adds post-quantum key exchange to WireGuard connections in v1.106
+seoTitle: Tailscale v1.106 adds ML-KEM-768 to WireGuard
+description: Tailscale v1.106 adds a hybrid X25519 and ML-KEM-768 handshake between devices. Learn what it protects, what it does not, and how to check it.
+keywords: [Tailscale, WireGuard, ML-KEM-768, hybrid key exchange, post-quantum cryptography, "harvest now, decrypt later", VPN]
+brief:
+  what: Tailscale v1.106 adds ML-KEM-768 to the WireGuard handshake between devices, as a hybrid with X25519.
+  who: Tailscale users. Both devices in a connection must run v1.106 or later, or the connection uses the classical handshake.
+  todo: Update every device in your tailnet to Tailscale v1.106 or later. No configuration change is necessary.
+source:
+  label: Read Tailscale's announcement
+  url: https://tailscale.com/blog/pqc-key-exchange
+---
+
+On December 3, 2026, Tailscale announced post-quantum key exchange for connections between devices, in client release v1.106. When two devices that both run v1.106 or later make a WireGuard tunnel, they automatically use a hybrid handshake. It adds an ML-KEM-768 key exchange to WireGuard's X25519 key exchange, and both contribute to the session keys.
+
+Tailscale says an attacker must break both X25519 and ML-KEM-768 to recover the keys. The goal is to protect traffic that is recorded now from decryption by a future quantum computer (“harvest now, decrypt later”). If either device runs an earlier version, the connection falls back to the standard WireGuard handshake, which is not post-quantum.
+
+Some parts are not post-quantum yet. The connection between devices and Tailscale's coordination server still uses classical X25519 key exchange, and Tailscale says it is working on it. Tailnet Lock signs node keys with Ed25519, and HTTPS certificates from `tailscale cert` use ECDSA P-256. Tailscale calls this the first step of its post-quantum transition, which will continue into 2027.
+
+<Check title="Check your tailnet">
+
+1. To check your own tailnet, run this command on a device with Tailscale v1.106.4 or later.
+
+   <Terminal command="tailscale status --verbose" />
+
+2. Find the line for each peer device.
+
+3. If the line shows `hybrid-pq`, the connection to that device uses ML-KEM-768. If not, update both devices to v1.106 or later.
+
+<Limits>
+
+With `tailscale status --json`, the same connections show `"Protocol": "wg-v1-ts-pqh-v1"`. This check does not cover the connection to the coordination server, which is not post-quantum yet.
+
+</Limits>
+
+</Check>

@@ -95,7 +95,11 @@ The check reads only the server's KEXINIT message, so it sees which host key alg
 src/
   config/site.ts        Name, tagline, description, domain
   data/services.ts      Service registry (cards, search picker, placeholder pages)
-  data/awareness.ts     Dated news items and CIRG info. Update these here.
+  content/news/<id>.mdx One file per news item: metadata in the frontmatter, the article in MDX.
+                        The file name is the /news/<id>/ slug. See "Adding a news item" below.
+  content.config.ts     The news content collection
+  data/awareness.ts     News frontmatter schema, ordering and date helpers, and CIRG info
+  data/news.ts          getNews() and getNewsEntries(): all news items, newest first (Astro pages only)
   data/guide.ts         Questions and answers, algorithm table. Source for the visible text and the FAQPage JSON-LD.
   data/logos.ts         GitHub and GitLab marks
   lib/                  Pure logic: no DOM, unit tested
@@ -121,6 +125,7 @@ src/
     ssh/server.ts       Server only: SSH server check (reads KEXINIT on port 22, then closes)
     ssh/rating.ts       SSH server algorithm ratings, findings and recommendations (also safe in the browser)
     seo.ts              Schema.org JSON-LD graph builders, RSS 2.0 XML and llms.txt
+    news-files.ts       Reads news frontmatter from the files, for astro.config.mjs and unit tests
   scripts/              Browser code that runs a check and renders its report
     ui.ts               Shared report building blocks
     account-report.ts   GitHub and GitLab (SSH and GPG keys)
@@ -128,14 +133,15 @@ src/
   components/           AccountCheck (page shared by code hosts), Breadcrumbs,
                         SearchForm, ServiceCard, FaqSection, Notice, Logo,
                         NoScriptNote (shown on check pages without JavaScript)
+  components/news/      Check, Terminal and Limits: components news MDX files can use (and rss/ counterparts for the RSS feed)
   pages/learn.astro            Background for all checks: why it matters, ratings, algorithm table,
                                methodology, FAQ (with FAQPage JSON-LD) and CIRG. The home page links here.
   pages/check/<id>.astro       One page per available check
   pages/check/[service].astro  "Coming soon" page for every other service
   pages/api/tls.ts, ssh.ts     POST endpoints for the server checks, rendered on demand
-  pages/news/index.astro       Post-quantum news index (items from data/awareness.ts). The newest one shows on the homepage.
+  pages/news/index.astro       Post-quantum news index (items from content/news/). The newest one shows on the homepage.
   pages/news/[id].astro        Individual post-quantum news article pages (with NewsArticle JSON-LD)
-  pages/rss.xml.ts             Static RSS 2.0 feed for post-quantum news
+  pages/rss.xml.ts             Static RSS 2.0 feed for post-quantum news, with each article as HTML
   pages/llms.txt.ts            Static llms.txt directory generated from site data
   pages/privacy.astro          Privacy policy. Update it when the site sends data anywhere new.
   layouts/Layout.astro         Shared layout, SEO tags, header menu, Vercel Web Analytics and its URL filter
@@ -148,3 +154,29 @@ scripts/preview.mjs     Serves the static build locally
 design/                 Source for public/og-image.png (the link preview image)
 docs/                   Architecture, development and server check operations
 ```
+
+## Adding a news item
+
+1. Add `src/content/news/<id>.mdx`. The file name is the URL slug, so do not change it after publishing. Copy the frontmatter of an existing item. The strict schema in `src/data/awareness.ts` checks it at build time: quote valid calendar dates (`"2026-12-03"`), keep `description` between 80 and 160 characters, do not add unknown keys, and cite a primary source with an `https` URL.
+2. Write the article in Markdown below the frontmatter. Paragraphs, `###` subheadings, bulleted/numbered lists, blockquotes, inline code, links and emphasis are styled. The `brief` fields stay plain text. Because the body is MDX, escape literal `{` or `<` in prose (or wrap them in backticks), and avoid unescaped `"` inside `command="..."` attributes (use JSX `command={'...'}` if a command contains double quotes).
+3. To show readers how to check it themselves, end with a `<Check>` block. You do not need to import it. Indent `<Terminal />` under its list item so the Markdown numbered list stays intact (an unindented block splits the list and restarts the numbering at 1):
+
+   ```mdx
+   <Check title="Check your site" service="websites">
+
+   1. Run this command. Replace `example.com` with your domain.
+
+      <Terminal command="openssl s_client -connect example.com:443" />
+
+   2. Read the output.
+
+   <Limits>
+
+   What the command does not show.
+
+   </Limits>
+
+   </Check>
+   ```
+
+4. Items are sorted newest first. If two items share the same `date`, give them distinct `order` values (the higher number comes first); the unit tests require every `(date, order)` pair to be unique.

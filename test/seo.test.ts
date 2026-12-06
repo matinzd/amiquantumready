@@ -1,8 +1,10 @@
 import { describe, expect, it } from "vitest";
-import { latestNewsDate, NEWS, newsHref, type NewsItem } from "../src/data/awareness";
+import { latestNewsDate, newsHref, newsSchema, sortNews, type NewsItem } from "../src/data/awareness";
+import { parseNewsFile, readNewsFiles } from "../src/lib/news-files";
 import { SERVICES, serviceHref } from "../src/data/services";
 import { SITE } from "../src/config/site";
 import {
+  absolutizeRssHtml,
   absoluteUrl,
   breadcrumbJsonLd,
   buildLlmsTxt,
@@ -17,12 +19,15 @@ import {
 } from "../src/lib/seo";
 
 const ISO_DATE = /^\d{4}-\d{2}-\d{2}$/;
+const NEWS = readNewsFiles();
 const AVAILABLE_IDS = new Set(SERVICES.filter((s) => s.status === "available").map((s) => s.id));
 
 describe("NEWS data invariants", () => {
-  it("has unique slugs, valid ISO dates, and newest-first ordering", () => {
+  it("has unique slugs, unique (date, order) pairs, valid ISO dates, and newest-first ordering", () => {
     const ids = NEWS.map((n) => n.id);
     expect(new Set(ids).size).toBe(ids.length);
+    const slots = NEWS.map((n) => `${n.date}#${n.order}`);
+    expect(new Set(slots).size).toBe(slots.length);
 
     for (let i = 0; i < NEWS.length; i++) {
       const item = NEWS[i];
@@ -44,7 +49,6 @@ describe("NEWS data invariants", () => {
       expect(item.description.length).toBeLessThanOrEqual(160);
       expect(item.title.length).toBeLessThanOrEqual(110);
       expect(item.source.url).toMatch(/^https:\/\//);
-      expect(item.body.length).toBeGreaterThan(0);
       for (const text of Object.values(item.brief)) expect(text.length).toBeGreaterThan(20);
       if (item.actionBy) expect(item.actionBy).toMatch(ISO_DATE);
       for (const id of item.relatedChecks ?? []) {
@@ -53,8 +57,56 @@ describe("NEWS data invariants", () => {
     }
   });
 
+  it("sorts newest first and breaks ties by order then id", () => {
+    const at = (id: string, date: string, order = 0) => ({ ...NEWS[0], id, date, order });
+    const sorted = sortNews([at("a", "2026-12-01"), at("d", "2026-12-03"), at("b", "2026-12-03"), at("c", "2026-12-03", 1)]);
+    expect(sorted.map((n) => n.id)).toEqual(["c", "b", "d", "a"]);
+  });
+
+  it("parses CRLF files and rejects unquoted dates, missing frontmatter, or empty bodies", () => {
+    const valid = [
+      "---",
+      'date: "2026-12-04"',
+      "badge: Update",
+      "title: Example news item",
+      "description: A test description that is sufficiently long for validation checks in unit tests.",
+      "brief:",
+      "  what: Something meaningful changed in this example news item.",
+      "  who: Everyone running the affected software in production.",
+      "  todo: Upgrade to the latest release as soon as possible.",
+      "source:",
+      "  label: Read announcement",
+      "  url: https://example.com/news",
+      "---",
+      "",
+      "Article body.",
+    ];
+    expect(parseNewsFile(valid.join("\r\n"), "example").date).toBe("2026-12-04");
+    expect(() =>
+      parseNewsFile(valid.map((l) => (l.startsWith("date:") ? "date: 2026-12-04" : l)).join("\n"), "unquoted"),
+    ).toThrow(/unquoted\.mdx/);
+    expect(() => parseNewsFile("No frontmatter here.", "missing")).toThrow(/Missing frontmatter/);
+    expect(() => parseNewsFile(valid.slice(0, -1).join("\n"), "empty")).toThrow(/Empty article body/);
+  });
+
+  it("rejects frontmatter that breaks the rules", () => {
+    const { id: _id, ...valid } = NEWS[0];
+    expect(newsSchema.safeParse(valid).success).toBe(true);
+    expect(newsSchema.safeParse({ ...valid, date: new Date("2026-12-03") }).success).toBe(false);
+    expect(newsSchema.safeParse({ ...valid, date: "2026-13-45" }).success).toBe(false);
+    expect(newsSchema.safeParse({ ...valid, date: "2026-02-31" }).success).toBe(false);
+    expect(newsSchema.safeParse({ ...valid, description: "Too short." }).success).toBe(false);
+    expect(newsSchema.safeParse({ ...valid, relatedChecks: ["no-such-check"] }).success).toBe(false);
+    expect(newsSchema.safeParse({ ...valid, updated: "2000-01-01" }).success).toBe(false);
+    expect(newsSchema.safeParse({ ...valid, actionBy: "2000-01-01" }).success).toBe(false);
+    expect(newsSchema.safeParse({ ...valid, actionby: "2027-03-15" }).success).toBe(false);
+    expect(newsSchema.safeParse({ ...valid, slug: "other-slug" }).success).toBe(false);
+    expect(newsSchema.safeParse({ ...valid, source: { label: "x", url: "http://example.com" } }).success).toBe(false);
+  });
+
   it("computes the latest date across date and updated fields", () => {
-    expect(latestNewsDate(NEWS)).toBe("2026-12-03");
+    const expected = [...NEWS.map((n) => n.updated ?? n.date)].sort().at(-1);
+    expect(latestNewsDate(NEWS)).toBe(expected);
     expect(
       latestNewsDate([
         { ...NEWS[0], date: "2026-11-01", updated: "2026-12-10" },
@@ -131,7 +183,7 @@ describe("schema.org JSON-LD builders", () => {
 
 describe("RSS 2.0 feed generator", () => {
   it("generates a valid RSS 2.0 feed containing all news items", () => {
-    const xml = buildRssXml(NEWS);
+    const xml = buildRssXml(NEWS.map((item) => ({ ...item, html: "<p>Article</p>" })));
     expect(xml).toContain('<?xml version="1.0" encoding="UTF-8"?>');
     expect(xml).toContain('<rss version="2.0" xmlns:atom="http://www.w3.org/2005/Atom">');
     expect(xml).toContain(`<atom:link href="${SITE.url}/rss.xml" rel="self" type="application/rss+xml" />`);
@@ -142,27 +194,50 @@ describe("RSS 2.0 feed generator", () => {
     }
   });
 
-  it("escapes special XML characters in titles and bodies", () => {
-    const sample: NewsItem = {
+  it("escapes special XML characters in titles and bodies and uses &#39; in inner HTML", () => {
+    const sample: NewsItem & { html: string } = {
       id: "xml-test",
       date: "2026-12-04",
+      order: 0,
       badge: "Test & <Verify>",
       title: `A & B < "C" > 'D'`,
       description: "A test description that is sufficiently long for validation checks in unit tests.",
-      body: ["Body with <tag> & \"quotes\"."],
+      html: '<p>Body with <code>&lt;tag&gt;</code> & "quotes".</p>',
       brief: { what: "What", who: "Who", todo: "To do" },
-      source: { label: "Source & link", url: "https://example.com/?a=1&b=2" },
+      source: { label: "Source's & link", url: "https://example.com/?a=1&b=2" },
     };
     const xml = buildRssXml([sample]);
     expect(xml).toContain("<title>A &amp; B &lt; &quot;C&quot; &gt; &apos;D&apos;</title>");
     expect(xml).toContain("<category>Test &amp; &lt;Verify&gt;</category>");
-    expect(xml).toContain("https://example.com/?a=1&amp;b=2");
+    expect(xml).toContain("https://example.com/?a=1&amp;amp;b=2");
+    expect(xml).toContain("Source&amp;#39;s &amp;amp; link");
+    expect(xml).toContain("&lt;code&gt;&amp;lt;tag&amp;gt;&lt;/code&gt; &amp; &quot;quotes&quot;");
+  });
+
+  it("absolutizes site-relative href/src and fragment-only href links for RSS readers", () => {
+    const itemUrl = `${SITE.url}/news/example/`;
+    const html = [
+      '<a href="/check/websites/">check</a>',
+      '<img src="/og-image.png" />',
+      '<a href="#details">section</a>',
+      '<a href="//cdn.example.com/a">proto</a>',
+      '<a href="https://example.com/b">ext</a>',
+    ].join("");
+    expect(absolutizeRssHtml(html, itemUrl)).toBe(
+      [
+        `<a href="${SITE.url}/check/websites/">check</a>`,
+        `<img src="${SITE.url}/og-image.png" />`,
+        `<a href="${itemUrl}#details">section</a>`,
+        '<a href="//cdn.example.com/a">proto</a>',
+        '<a href="https://example.com/b">ext</a>',
+      ].join(""),
+    );
   });
 });
 
 describe("llms.txt generator", () => {
   it("lists all available checks and news articles without coming-soon checks", () => {
-    const text = buildLlmsTxt();
+    const text = buildLlmsTxt(NEWS);
     expect(text).toContain(`# ${SITE.name}`);
     for (const s of SERVICES) {
       const url = absoluteUrl(serviceHref(s));

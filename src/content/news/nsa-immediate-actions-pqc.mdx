@@ -1,0 +1,25 @@
+---
+# Summary of NSA Cybersecurity Advisory PP-26-4956. Keep it close to the source.
+date: "2026-12-01"
+badge: Government advisory
+title: NSA publishes immediate actions to push toward post-quantum cryptography
+seoTitle: "NSA advisory: immediate actions for PQC (PP-26-4956)"
+description: "NSA advisory PP-26-4956 outlines immediate steps toward CNSA 2.0 and post-quantum cryptography: inventory keys, move to TLS 1.3 and upgrade PKI."
+keywords: [NSA, PP-26-4956, CNSA 2.0, post-quantum cryptography, TLS 1.3, cryptographic inventory, PKI, cybersecurity advisory]
+relatedChecks: [websites, ssh-servers, github, gitlab, domain, browser]
+brief:
+  what: NSA advisory PP-26-4956 lists immediate steps toward CNSA 2.0 and post-quantum cryptography.
+  who: Owners, operators and vendors of National Security Systems, the Defense Industrial Base and critical infrastructure. The first step applies to everyone.
+  todo: Make an inventory of where you use public-key cryptography, and move TLS services to TLS 1.3.
+source:
+  label: Read the NSA Cybersecurity Advisory (PDF)
+  url: https://media.defense.gov/2026/Dec/01/2004039413/-1/-1/0/CSA_Immediate_Actions_Push_Toward_PQC.PDF
+---
+
+In December 2026, the U.S. National Security Agency (NSA) released Cybersecurity Advisory PP-26-4956, “Immediate Actions to Push Toward Post-Quantum.” Aimed at owners, operators and vendors of National Security Systems, the Defense Industrial Base and critical infrastructure, it urges organizations to accelerate their transition toward the Commercial National Security Algorithm Suite 2.0 (CNSA 2.0).
+
+The advisory focuses on practical steps that reduce risk while full post-quantum migrations are built out: inventory where public-key cryptography is used across TLS, IPsec, SSH, PKI, code signing and Wi-Fi; flag deprecated or non-CNSA 2.0 algorithms; move TLS services to TLS 1.3 with approved profiles; and stand up quantum-resistant roots of trust and certificate authorities.
+
+It also calls for updating software and firmware where possible, prioritizing quantum-resistant firmware signatures and hardware roots of trust in new acquisitions, building cryptographic agility into new systems, and isolating or containing legacy equipment that cannot be upgraded.
+
+Even if you do not run National Security Systems, the first step is the same: inventory the public keys and protocols you already expose. You can use the checks on this site to audit your public GitHub and GitLab SSH and GPG keys, email PGP keys, domain DNSSEC, website TLS, SSH servers and your browser's TLS key exchange.

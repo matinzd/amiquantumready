@@ -68,7 +68,16 @@ export const REPORTS = [
 ];
 
 /** Pages without a report. The 404 page is served for any unknown path. */
-export const PAGES = ["/", "/learn/", "/news/", "/news/chrome-p256-ca-distrust/", "/privacy/", "/check/other/", "/no-such-page/"];
+export const PAGES = [
+  "/",
+  "/learn/",
+  "/news/",
+  "/news/chrome-p256-ca-distrust/",
+  "/news/tailscale-pq-wireguard/",
+  "/privacy/",
+  "/check/other/",
+  "/no-such-page/",
+];
 
 export async function mockAll(page: Page) {
   await mockGitHub(page);
