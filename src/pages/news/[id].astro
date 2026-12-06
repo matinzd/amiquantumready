@@ -3,17 +3,28 @@ import type { GetStaticPaths } from "astro";
 import Layout from "../../layouts/Layout.astro";
 import Breadcrumbs from "../../components/Breadcrumbs.astro";
 import DaysLeft from "../../components/DaysLeft.astro";
-import { CIRG, formatDate, NEWS, newsHref, type NewsItem } from "../../data/awareness";
+import { render, type CollectionEntry } from "astro:content";
+import { newsComponents } from "../../components/news";
+import { CIRG, formatDate, newsHref, type NewsItem } from "../../data/awareness";
+import { getNewsEntries } from "../../data/news";
 import { SERVICES, serviceHref } from "../../data/services";
 import { breadcrumbJsonLd, graphJsonLd, newsArticleJsonLd } from "../../lib/seo";
 
-export const getStaticPaths = (() =>
-  NEWS.map((item) => ({
+export const getStaticPaths = (async () => {
+  const entries = await getNewsEntries();
+  const news: NewsItem[] = entries.map(({ entry: _entry, ...item }) => item);
+  return entries.map(({ entry, ...item }) => ({
     params: { id: item.id },
-    props: { item },
-  }))) satisfies GetStaticPaths;
+    props: { entry, item, otherNews: news.filter((n) => n.id !== item.id) },
+  }));
+}) satisfies GetStaticPaths;
 
-const { item } = Astro.props as { item: NewsItem };
+const { entry, item, otherNews } = Astro.props as {
+  entry: CollectionEntry<"news">;
+  item: NewsItem;
+  otherNews: NewsItem[];
+};
+const { Content } = await render(entry);
 
 const crumbs = [
   { name: "Home", path: "/" },
@@ -25,8 +36,6 @@ const jsonLd = graphJsonLd(newsArticleJsonLd(item), breadcrumbJsonLd(crumbs));
 const relatedServices = (item.relatedChecks ?? [])
   .map((id) => SERVICES.find((s) => s.id === id && s.status === "available"))
   .filter((s): s is NonNullable<typeof s> => Boolean(s));
-const otherNews = NEWS.filter((n) => n.id !== item.id);
-const checkService = SERVICES.find((s) => s.id === item.check?.service && s.status === "available");
 
 const label = "text-xs font-semibold tracking-wider text-slate-500 uppercase";
 const card = "rounded-2xl border border-slate-200 bg-white";
@@ -87,75 +96,10 @@ const card = "rounded-2xl border border-slate-200 bg-white";
         </dl>
       </section>
 
-      <section aria-labelledby="details">
+      <section aria-labelledby="details" class="news-body">
         <h2 id="details" class="text-xl font-bold tracking-tight">What happened</h2>
-        <div class="mt-3 space-y-4 text-[17px] leading-relaxed text-slate-800">
-          {item.body.map((p) => <p>{p}</p>)}
-        </div>
+        <Content components={newsComponents} />
       </section>
-
-      {
-        item.check && (
-          <section aria-labelledby="check">
-            <h2 id="check" class="text-xl font-bold tracking-tight">
-              Check your site
-            </h2>
-            {checkService && (
-              <a
-                href={serviceHref(checkService)}
-                class:list={[card, "mt-4 flex flex-wrap items-center justify-between gap-3 px-6 py-5 transition hover:border-slate-400"]}
-              >
-                <span>
-                  <span class="block font-semibold">Check it here: {checkService.name}</span>
-                  <span class="mt-0.5 block text-sm text-slate-600">{checkService.description} No command line needed.</span>
-                </span>
-                <span class="inline-flex min-h-11 items-center rounded-lg bg-slate-900 px-4 text-sm font-semibold text-white">Run the check →</span>
-              </a>
-            )}
-            <ol class="mt-4 space-y-5">
-              <li class="flex gap-3.5">
-                <span class="flex size-7 flex-none items-center justify-center rounded-full bg-slate-900 text-sm font-bold text-white">1</span>
-                <div class="min-w-0 flex-1">
-                  <p class="mt-0.5 leading-relaxed">{item.check.intro}</p>
-                  <div class="mt-2.5 overflow-hidden rounded-xl bg-ink">
-                    <div class="flex items-center justify-between border-b border-slate-800 py-2 pr-2 pl-4">
-                      <span class="text-xs text-slate-400">Terminal</span>
-                      <button
-                        type="button"
-                        data-copy
-                        hidden
-                        class="min-h-8 rounded-lg border border-slate-700 px-3 text-sm text-slate-200 hover:border-slate-500"
-                      >
-                        Copy
-                      </button>
-                    </div>
-                    <pre class="p-4 font-mono break-all whitespace-pre-wrap text-[13px] leading-relaxed text-slate-100"><code>{item.check.command}</code></pre>
-                  </div>
-                </div>
-              </li>
-              {item.check.steps.map((step, i) => (
-                <li class="flex gap-3.5">
-                  <span class="flex size-7 flex-none items-center justify-center rounded-full bg-slate-900 text-sm font-bold text-white">
-                    {i + 2}
-                  </span>
-                  <p class="mt-0.5 leading-relaxed">{step}</p>
-                </li>
-              ))}
-            </ol>
-            {item.check.limits && (
-              <details class:list={[card, "group mt-5"]}>
-                <summary class="flex cursor-pointer list-none items-center justify-between gap-4 px-5 py-3.5 font-semibold [&::-webkit-details-marker]:hidden">
-                  Limits of this command
-                  <span aria-hidden="true" class="text-slate-400 transition group-open:rotate-45">
-                    +
-                  </span>
-                </summary>
-                <p class="px-5 pb-4 text-[15px] leading-relaxed text-slate-700">{item.check.limits}</p>
-              </details>
-            )}
-          </section>
-        )
-      }
 
       <section aria-labelledby="source" class:list={[card, "flex flex-wrap items-center justify-between gap-3 px-6 py-5"]}>
         <div>
@@ -232,13 +176,59 @@ const card = "rounded-2xl border border-slate-200 bg-white";
   </div>
 </Layout>
 
-<script>
-  for (const button of document.querySelectorAll<HTMLButtonElement>("[data-copy]")) {
-    button.hidden = false;
-    button.addEventListener("click", async () => {
-      await navigator.clipboard.writeText(button.closest("div")!.nextElementSibling!.textContent ?? "");
-      button.textContent = "Copied";
-      setTimeout(() => (button.textContent = "Copy"), 2000);
-    });
+<style>
+  /* The article body comes from Markdown. Components such as <Check> style themselves. */
+  .news-body > :global(p) {
+    margin-top: 1rem;
+    font-size: 17px;
+    line-height: 1.625;
+    color: var(--color-slate-800);
   }
-</script>
+  .news-body > h2 + :global(p) {
+    margin-top: 0.75rem;
+  }
+  .news-body > :global(h3) {
+    margin-top: 1.75rem;
+    font-size: 1.125rem;
+    font-weight: 700;
+    letter-spacing: -0.01em;
+  }
+  .news-body > :global(ul),
+  .news-body > :global(ol) {
+    margin-top: 1rem;
+    padding-left: 1.5rem;
+    font-size: 17px;
+    line-height: 1.625;
+    color: var(--color-slate-800);
+  }
+  .news-body > :global(ul) {
+    list-style: disc;
+  }
+  .news-body > :global(ol) {
+    list-style: decimal;
+  }
+  .news-body > :global(ul li + li),
+  .news-body > :global(ol li + li) {
+    margin-top: 0.375rem;
+  }
+  .news-body > :global(blockquote) {
+    margin-top: 1rem;
+    border-left: 3px solid var(--color-slate-300);
+    padding-left: 1rem;
+    font-size: 17px;
+    line-height: 1.625;
+    color: var(--color-slate-700);
+  }
+  .news-body :global(:not(pre) > code) {
+    border-radius: 0.25rem;
+    background: var(--color-slate-100);
+    padding: 0.1em 0.3em;
+    font-family: var(--font-mono);
+    font-size: 0.875em;
+  }
+  .news-body :global(p a),
+  .news-body :global(li a) {
+    text-decoration: underline;
+    text-underline-offset: 2px;
+  }
+</style>

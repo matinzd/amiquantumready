@@ -1,0 +1,9 @@
+---
+// Semantic RSS version of <Terminal>: plain <pre><code> without the copy button or script.
+interface Props {
+  command: string;
+}
+const { command } = Astro.props;
+---
+
+<pre><code>{command}</code></pre>

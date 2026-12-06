@@ -5,12 +5,16 @@ import sitemap from '@astrojs/sitemap';
 import vercel from '@astrojs/vercel';
 import { SERVICES } from './src/data/services';
 import { SITE } from './src/config/site';
-import { latestNewsDate, NEWS, newsHref } from './src/data/awareness';
+import mdx from '@astrojs/mdx';
+import { satteri } from '@astrojs/markdown-satteri';
+import { latestNewsDate, newsHref } from './src/data/awareness';
+import { readNewsFiles } from './src/lib/news-files';
 
 // Placeholder pages are noindex, so keep them out of the sitemap too.
 const placeholders = SERVICES.filter((s) => s.status !== 'available').map((s) => `/check/${s.id}/`);
 
 // Accurate last-modified dates for sitemap <lastmod> entries.
+const NEWS = readNewsFiles();
 const latestNews = latestNewsDate(NEWS);
 const lastmodByPath = new Map([
   ['/', latestNews],
@@ -38,5 +42,7 @@ export default defineConfig({
         return item;
       },
     }),
+    // Keep the text as written: no automatic curly quotes, like the titles and briefs.
+    mdx({ processor: satteri({ features: { smartPunctuation: false } }) }),
   ],
 });

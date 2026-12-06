@@ -1,0 +1,24 @@
+---
+# Summary of CIRG statement 1 (https://cirg.org/statements/1/). Keep it close to the source.
+date: "2026-11-30"
+updated: "2026-12-01"
+badge: Expert review
+title: "CIRG's first statement: no practical break"
+seoTitle: "CIRG statement 1: no practical break of lattice PQC"
+description: "CIRG's initial assessment of Anthropic's lattice cryptography findings: no practical break of ML-KEM or ML-DSA, and no verified break of 2048-bit RSA."
+keywords: [CIRG, lattice cryptography, ML-KEM, ML-DSA, post-quantum cryptography, Anthropic, RSA-2048]
+relatedChecks: [github, browser, email]
+brief:
+  what: CIRG found no practical break of ML-KEM or ML-DSA in Anthropic's lattice results, and no verified break of 2048-bit RSA.
+  who: Anyone who uses or plans post-quantum cryptography.
+  todo: Continue the move to post-quantum cryptography. Use the highest security level you can, and hybrids.
+source:
+  label: Read the full statement
+  url: https://cirg.org/statements/1/
+---
+
+On November 30, 2026, the CIRG published its first statement. It reviews results that Anthropic shared about lattice cryptography, the mathematics behind the post-quantum standards ML-KEM and ML-DSA. The main result is a quantum attack on some structured (module) lattice problems. Applied to the current standards, it needs vastly more computation than the best earlier attacks, which were already far out of reach. CIRG calls its scale “galactic”.
+
+CIRG recommends continuing the move to post-quantum cryptography, because existing systems can be broken with far fewer quantum resources than this attack needs. It also advises choosing the highest security level each application can support, combining schemes in hybrids, and building systems so that a scheme can be replaced quickly. CIRG expects the attack to be improved, so this is an initial assessment.
+
+The statement does not report a break of 2048-bit RSA. We still found no published evidence for that claim from social media. Treat it as unverified.

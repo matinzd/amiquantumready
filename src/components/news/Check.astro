@@ -1,0 +1,76 @@
+---
+// How readers can check the news for themselves, for news articles in MDX.
+// The body is Markdown: a numbered list of steps (one can hold a <Terminal />), then an optional <Limits>.
+import { serviceHref } from "../../data/services";
+import { resolveCheckService } from "./check-service";
+
+interface Props {
+  title: string;
+  /** ID of a check on this site that does the same, shown first. */
+  service?: string;
+  /** Optional anchor ID for the section heading (defaults to a prefixed slug of `title`). */
+  id?: string;
+}
+const { title, service, id } = Astro.props;
+const checkService = resolveCheckService(service);
+const slug = title
+  .toLowerCase()
+  .replace(/[^a-z0-9]+/g, "-")
+  .replace(/^-|-$/g, "");
+const headingId = id ?? (slug ? (slug.startsWith("check-") ? slug : `check-${slug}`) : "check");
+---
+
+<section aria-labelledby={headingId} class="mt-10">
+  <h2 id={headingId} class="text-xl font-bold tracking-tight">{title}</h2>
+  {
+    checkService && (
+      <a
+        href={serviceHref(checkService)}
+        class="mt-4 flex flex-wrap items-center justify-between gap-3 rounded-2xl border border-slate-200 bg-white px-6 py-5 transition hover:border-slate-400"
+      >
+        <span>
+          <span class="block font-semibold">Check it here: {checkService.name}</span>
+          <span class="mt-0.5 block text-sm text-slate-600">{checkService.description} No command line needed.</span>
+        </span>
+        <span class="inline-flex min-h-11 items-center rounded-lg bg-slate-900 px-4 text-sm font-semibold text-white">Run the check →</span>
+      </a>
+    )
+  }
+  <div class="steps">
+    <slot />
+  </div>
+</section>
+
+<style>
+  /* Markdown's numbered list, drawn as numbered circles. */
+  .steps :global(> ol) {
+    counter-reset: step;
+    margin-top: 1rem;
+  }
+  .steps :global(> ol > li) {
+    counter-increment: step;
+    position: relative;
+    min-height: 1.75rem;
+    padding: 0.125rem 0 0 2.625rem;
+    line-height: 1.625;
+  }
+  .steps :global(> ol > li + li) {
+    margin-top: 1.25rem;
+  }
+  .steps :global(> ol > li::before) {
+    content: counter(step);
+    position: absolute;
+    top: 0;
+    left: 0;
+    display: flex;
+    width: 1.75rem;
+    height: 1.75rem;
+    align-items: center;
+    justify-content: center;
+    border-radius: 9999px;
+    background: var(--color-slate-900);
+    color: white;
+    font-size: 0.875rem;
+    font-weight: 700;
+  }
+</style>

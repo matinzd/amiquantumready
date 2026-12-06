@@ -1,0 +1,22 @@
+---
+// Semantic RSS version of <Check>: no page chrome or scoped CSS attributes.
+import { serviceHref } from "../../../data/services";
+import { resolveCheckService } from "../check-service";
+
+interface Props {
+  title: string;
+  service?: string;
+}
+const { title, service } = Astro.props;
+const checkService = resolveCheckService(service);
+---
+
+<h2>{title}</h2>
+{
+  checkService && (
+    <p>
+      <a href={serviceHref(checkService)}>Check it here: {checkService.name}</a> — {checkService.description} No command line needed.
+    </p>
+  )
+}
+<slot />

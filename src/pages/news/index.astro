@@ -2,7 +2,8 @@
 import Layout from "../../layouts/Layout.astro";
 import Breadcrumbs from "../../components/Breadcrumbs.astro";
 import DaysLeft from "../../components/DaysLeft.astro";
-import { CIRG, formatDate, NEWS, newsHref, shortMonth } from "../../data/awareness";
+import { CIRG, formatDate, newsHref, shortMonth } from "../../data/awareness";
+import { getNews } from "../../data/news";
 import { breadcrumbJsonLd, graphJsonLd, newsCollectionJsonLd } from "../../lib/seo";
 
 const description =
@@ -11,6 +12,7 @@ const crumbs = [
   { name: "Home", path: "/" },
   { name: "Post-quantum news", path: "/news/" },
 ];
+const NEWS = await getNews();
 const jsonLd = graphJsonLd(newsCollectionJsonLd(NEWS, description), breadcrumbJsonLd(crumbs));
 
 const [latest, ...earlier] = NEWS;
