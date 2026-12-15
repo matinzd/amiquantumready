@@ -34,7 +34,7 @@ export const FAQS = {
     },
     {
       q: "How do I check if my domain is quantum ready?",
-      a: "Enter the domain in the domain check. It lists the keys that sign the domain's DNS records (DNSSEC), with each algorithm and RSA key size, and shows whether DNSSEC validates. The check covers DNSSEC only, not the website's HTTPS certificate.",
+      a: "Use the checks for each part of the domain. The domain check lists the keys that sign its DNS records (DNSSEC), with each algorithm and RSA key size, and shows whether DNSSEC validates. The website check shows whether its HTTPS server uses post-quantum key exchange and rates its certificate chain. The SSH server check rates the algorithms its SSH server offers.",
     },
     {
       q: "How do I test GitHub SSH keys for post-quantum readiness?",
@@ -50,7 +50,7 @@ export const FAQS = {
   domain: [
     {
       q: "How do I check if my domain is quantum ready?",
-      a: "Enter the domain in the search box. Your browser looks up the domain's DNSSEC keys through Google Public DNS, and the report names each signing algorithm and RSA key size with a rating. This free check covers DNSSEC only, not the website's HTTPS certificate.",
+      a: "Enter the domain in the search box. Your browser looks up the domain's DNSSEC keys through Google Public DNS, and the report names each signing algorithm and RSA key size with a rating. This free check covers DNSSEC only. To check the website's HTTPS key exchange and certificate, use the website check.",
     },
     {
       q: "Is there a post-quantum algorithm for DNSSEC?",
@@ -142,7 +142,7 @@ export const FAQS = {
     },
     {
       q: "Which browsers support post-quantum key exchange?",
-      a: "Post-quantum key exchange is on by default in Chrome 131 or later, Firefox 132 or later on desktop, and Safari on iOS 26 and macOS 26. A VPN, company network proxy or antivirus that inspects HTTPS traffic can replace it with a classic connection.",
+      a: "Post-quantum key exchange is on by default in Chrome and Edge 131 or later, Firefox 132 or later on desktop and 145 or later on Android, and Safari on iOS 26 and macOS 26. On iPhone and iPad, every browser uses the iOS network stack, so it needs iOS 26. A VPN, company network proxy or antivirus that inspects HTTPS traffic can replace it with a classic connection.",
     },
   ],
 } satisfies Record<string, Faq[]>;

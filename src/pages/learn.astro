@@ -93,7 +93,7 @@ const link = "font-medium text-slate-900 underline underline-offset-2";
           }
         </ul>
         <p class="mt-4 text-sm text-slate-600">
-          A scan only sees a small part of your footprint. We never call an account quantum-safe.
+          A scan only sees a small part of your footprint. We never call anything quantum-safe.
         </p>
       </section>
 
@@ -130,10 +130,13 @@ const link = "font-medium text-slate-900 underline underline-offset-2";
         <h2 class="text-2xl font-bold tracking-tight">Methodology</h2>
         <div class="mt-4 space-y-4 leading-relaxed text-slate-700">
           <p>
-            Each check reads public keys, identifies the algorithm and key size, and applies fixed rules. Keys that are
-            weak today get a High rating: DSA, RSA below 2048 bits (NIST SP 800-131A), and DNSSEC algorithms that IANA
-            says must not be used for signing. RSA, ECDSA and Ed25519 keys get a Moderate rating, because Shor's
-            algorithm could break them on a large quantum computer. OpenPGP rules follow RFC 9580 and RFC 9980.
+            Each check reads public data (keys, the algorithms a server offers, or the key exchange a connection used),
+            identifies each algorithm and key size, and applies fixed rules. Things that are weak today get a High rating:
+            DSA and Elgamal, RSA below 2048 bits (NIST SP 800-131A), DNSSEC algorithms that IANA says must not be used
+            for signing, certificates signed with SHA-1 or MD5, and an SSH server list that offers only weak algorithms.
+            RSA, ECDSA and EdDSA keys and certificates, and classic key exchange in TLS and SSH, get a Moderate rating,
+            because Shor's algorithm could break them on a large quantum computer. ML-KEM key exchange in TLS and
+            post-quantum hybrid key exchange in SSH get no findings. OpenPGP rules follow RFC 9580 and RFC 9980.
           </p>
           <p>
             The post-quantum alternatives are the NIST standards{" "}
@@ -149,7 +152,7 @@ const link = "font-medium text-slate-900 underline underline-offset-2";
             The project is open source. The rules and their sources are in the{" "}
             <a href={SITE.repo} rel="noopener" class={link}>GitHub repository</a>, maintained by{" "}
             <a href={maintainer} rel="noopener" class={link}>{maintainer.split("/").pop()}</a>.
-            A scan only sees public keys, so we never call an account quantum-safe.
+            A scan only sees public data, so we never call anything quantum-safe.
           </p>
         </div>
       </section>

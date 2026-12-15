@@ -9,8 +9,8 @@ import { expect, overall, test } from "../test";
 // other use of the words in BANNED fails the test. A new disclaimer must be
 // added here on purpose, as an exact sentence; do not loosen the check.
 const DISCLAIMERS = [
-  "We never call an account quantum-safe.", // src/pages/learn.astro
-  "A scan only sees public keys, so we never call an account quantum-safe.", // src/pages/learn.astro
+  "We never call anything quantum-safe.", // src/pages/learn.astro
+  "A scan only sees public data, so we never call anything quantum-safe.", // src/pages/learn.astro
   "A clean result does not make an account quantum-safe.", // src/scripts/account-report.ts
   "This does not make the account quantum-safe.", // src/lib/assess.ts:152
   "Ed25519 is a good choice: it is short, fast and strong against classical attacks (it is not quantum-safe).", // src/lib/assess.ts:200
