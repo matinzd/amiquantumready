@@ -16,6 +16,13 @@ const HEADLINE: Record<Severity, string> = {
   none: "No findings",
 };
 
+/** Link to the website (TLS) check for the same name, which covers what this check does not. */
+function websiteLink(host: string): HTMLElement {
+  const a = el("a", "font-medium text-slate-900 underline underline-offset-2", `Check ${host} with the website check`);
+  a.setAttribute("href", `/check/websites/#q=${encodeURIComponent(host)}`);
+  return a;
+}
+
 function render(f: Facts, report: DomainReport): HTMLElement {
   const sev = report.overall;
   const status = f.keys.length === 0 ? (f.validationError ? "Failing" : "Not enabled") : f.validationError ? "Failing" : f.validated ? "Enabled" : "Not in effect";
@@ -83,7 +90,9 @@ function render(f: Facts, report: DomainReport): HTMLElement {
     el(
       "p",
       "mt-2",
-      "Quantum-vulnerable does not mean broken. No quantum computer today can forge these signatures. This check covers DNSSEC only; it does not look at the website's HTTPS certificate or key exchange.",
+      "Quantum-vulnerable does not mean broken. No quantum computer today can forge these signatures. This check covers DNSSEC only; it does not look at the website's HTTPS certificate or key exchange. ",
+      websiteLink(f.query),
+      ".",
     ),
     el("p", "mt-2", `Looked up through Google Public DNS at ${new Date().toLocaleString()}. The result was not stored.`),
   );
