@@ -1,0 +1,53 @@
+---
+# Summary of https://blog.cloudflare.com/project-quantum-leap/. Keep it close to the source.
+date: "2026-12-03"
+order: -1
+badge: Product update
+title: Cloudflare moves its target for being fully post-quantum from 2029 to 2027
+seoTitle: Cloudflare to be fully post-quantum in 2027
+description: Cloudflare now plans to be fully post-quantum by the end of 2027, two years early, with free Merkle Tree Certificates. Learn what it means for your site.
+keywords: [Cloudflare, post-quantum cryptography, Merkle Tree Certificates, MTC, X25519MLKEM768, origin servers, Cloudflare Tunnel, TLS, SSH]
+relatedChecks: [websites, browser, ssh-servers]
+brief:
+  what: Cloudflare plans to make all its products and internal infrastructure fully post-quantum by the end of 2027, instead of 2029.
+  who: Websites and services that use Cloudflare, and Cloudflare's critical vendors, which it will require to use post-quantum cryptography.
+  todo: Nothing to turn on for visitors. Check that your origin servers support post-quantum key exchange, or put them behind Cloudflare Tunnel.
+source:
+  label: Read Cloudflare's announcement
+  url: https://blog.cloudflare.com/project-quantum-leap/
+---
+
+On December 3, 2026, Cloudflare announced that it will complete its move to post-quantum cryptography in 2027. Earlier in the year, its target was 2029. Cloudflare gives two reasons for the change: its own analysis of AI-accelerated cryptography research, and the joint statement from the NSA, CISA and the Office of the National Cyber Director the day before. Every Cloudflare system that depends on RSA or elliptic curves will move to post-quantum cryptography.
+
+Cloudflare says 73% of human connections to its network already use post-quantum encryption, but they still use classical certificates to prove the server's identity. It upgraded encryption first because recorded traffic can be decrypted later (“harvest now, decrypt later”). A future break of authentication does not expose past conversations, so authentication could come second. Cloudflare says AI-accelerated research changed that, so it is now speeding up post-quantum authentication.
+
+Its new timeline:
+
+- **End of 2026:** all key system components, such as its internal certificate authority, support post-quantum cryptography.
+- **Q1 2027:** Cloudflare is ready to issue post-quantum Merkle Tree Certificates (MTCs). It plans to issue its first MTCs early in 2027, for free, and to protect hostnames proxied through Cloudflare with post-quantum certificates.
+- **Q2 2027:** internal and customer-facing interfaces support post-quantum JWT tokens, and TLS and SSH with post-quantum encryption and authentication.
+- **End of 2027:** all Cloudflare products and their internal infrastructure are fully post-quantum. Cloudflare will require critical vendors to use post-quantum cryptography to protect its data.
+
+### What it means if you use Cloudflare
+
+Connections between your visitors and Cloudflare have used post-quantum encryption by default since 2022, even if your own servers do not support it yet. The Cloudflare dashboard shows how much of your domain's traffic is post-quantum.
+
+The connection from Cloudflare to your origin server already supports post-quantum encryption, and post-quantum authentication with a private CA. If your origin server is not ready, Cloudflare suggests putting it behind Cloudflare Tunnel, which uses post-quantum encryption now. Cloudflare One, Cloudflare's network security platform, supports post-quantum key agreement, and Access for Infrastructure supports post-quantum SSH to servers. Cloudflare says all its post-quantum upgrades are free.
+
+<Check title="Check your origin server" service="websites">
+
+1. Our website check shows the connection to the hostname you enter. If your site is proxied through Cloudflare, that is Cloudflare's server, not your origin.
+
+2. To check your origin by hand, run this command with OpenSSL 3.5 or later. Replace `origin.example.com` with your origin server's address, and `example.com` with your site's hostname.
+
+   <Terminal command="openssl s_client -connect origin.example.com:443 -servername example.com -groups X25519MLKEM768 </dev/null 2>&1 | grep -E 'group|alert'" />
+
+3. If the output shows `Negotiated TLS1.3 group: X25519MLKEM768`, your origin supports post-quantum key exchange. If it shows a `handshake failure` alert, it does not.
+
+<Limits>
+
+The command offers only X25519MLKEM768, so it shows whether your origin supports it, not whether Cloudflare uses it. Your origin may not accept connections from addresses other than Cloudflare's. The `openssl` on macOS is LibreSSL, which does not support this; install OpenSSL, for example with Homebrew.
+
+</Limits>
+
+</Check>
