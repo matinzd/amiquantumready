@@ -19,14 +19,14 @@ test("the homepage form opens the chosen check", async ({ page }) => {
   await form.locator("#search-input").fill("github.com");
   await form.getByRole("button", { name: "Check" }).click();
   await expect(page).toHaveURL("/check/ssh-servers/#q=github.com");
-  await expect(overall(page)).toHaveText("Overall: Moderate");
+  await expect(overall(page)).toHaveText("Overall: High");
   expect(requests).toHaveLength(1);
 });
 
 test("a legacy ?q= link moves the value to #q= and runs the check", async ({ page }) => {
   const requests = await mockEndpoint(page, "/api/tls/", { body: { result: TLS_CLOUDFLARE } });
   await page.goto("/check/websites/?q=cloudflare.com");
-  await expect(overall(page)).toHaveText("Overall: Moderate");
+  await expect(overall(page)).toHaveText("Overall: High");
   await expect(page).toHaveURL("/check/websites/#q=cloudflare.com");
   expect(new URL(page.url()).search).toBe("");
   await expect(page.locator("#search-input")).toHaveValue("cloudflare.com");

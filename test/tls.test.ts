@@ -160,7 +160,7 @@ describe("buildChain with real chains", () => {
 
   it.each([
     ["generated-rsa1024-sha1.pem", "RSA 1024-bit", "RSA with SHA-1", "high"],
-    ["generated-ed25519.pem", "Ed25519", "Ed25519", "moderate"],
+    ["generated-ed25519.pem", "Ed25519", "Ed25519", "high"],
     ["generated-mldsa65.pem", "ML-DSA-65", "ML-DSA-65", "none"],
   ])("reads and rates %s", (file, key, sig, severity) => {
     const [c] = chainFile(file).certificates;
@@ -197,15 +197,25 @@ describe("assessCert", () => {
   it.each([
     ["ECDSA P-384", { curve: "P-384", signatureOid: "1.2.840.10045.4.3.3" }],
     ["RSA 2048 with RSA-PSS", { keyType: "rsa", keyBits: 2048, signatureOid: "1.2.840.113549.1.1.10" }],
-    ["Ed448", { keyType: "ed448", signatureOid: "1.3.101.113" }],
     ["ML-DSA key signed with ECDSA", { keyType: "ml-dsa-65", signatureOid: "1.2.840.10045.4.3.2" }],
     ["a root self-signed with SHA-1", { role: "root", keyType: "rsa", keyBits: 4096, signatureOid: "1.2.840.113549.1.1.5" }],
     ["a root self-signed with MD5", { role: "root", keyType: "rsa", keyBits: 2048, signatureOid: "1.2.840.113549.1.1.4" }],
-    ["a root with an unknown signature OID", { role: "root", signatureOid: "1.2.3.4" }],
+    ["a root with an unknown signature OID", { role: "root", curve: "P-384", signatureOid: "1.2.3.4" }],
   ] as [string, Partial<CertInfo>][])("rates %s as moderate", (_, over) => expect(assessCert(cert(over)).severity).toBe("moderate"));
 
+  it.each([
+    ["ECDSA P-256", {}],
+    ["a root with ECDSA P-256", { role: "root" }],
+    ["Ed25519", { keyType: "ed25519", curve: null, signatureOid: "1.3.101.112" }],
+    ["Ed448", { keyType: "ed448", curve: null, signatureOid: "1.3.101.113" }],
+  ] as [string, Partial<CertInfo>][])("rates %s as high (U.S. government list)", (_, over) => {
+    const a = assessCert(cert(over));
+    expect(a.severity).toBe("high");
+    expect(a.summary).toMatch(/Not broken today/);
+  });
+
   it("says a root needs the quantum computer at the time of the attack", () => {
-    expect(assessCert(cert({ role: "root" })).summary).toContain("at the time of the attack");
+    expect(assessCert(cert({ role: "root", curve: "P-384" })).summary).toContain("at the time of the attack");
   });
 
   it.each([
@@ -235,18 +245,25 @@ describe("buildTlsReport with real handshakes", () => {
   it("credits post-quantum key exchange, but still rates the certificates (cloudflare.com)", () => {
     const r = buildTlsReport(facts("cloudflare.com"));
     expect(r.keyExchange).toBe("pq");
-    expect(r.overall).toBe("moderate");
-    expect(titles(facts("cloudflare.com"))).toEqual(["none: Post-quantum key exchange", "moderate: Certificates a future quantum computer could forge"]);
-    expect(r.findings[1].count).toBe(3); // server, intermediate, root
+    expect(r.overall).toBe("high");
+    expect(titles(facts("cloudflare.com"))).toEqual([
+      "none: Post-quantum key exchange",
+      "high: Certificate keys the U.S. government says to replace quickly",
+      "moderate: Certificates a future quantum computer could forge",
+    ]);
+    expect(r.findings[1].count).toBe(2); // P-256 server and intermediate
+    expect(r.findings[2].count).toBe(1); // P-384 root
+    expect(r.recommendations[0]).toMatch(/ECDSA P-384 or RSA of at least 3072 bits/);
     expect(r.recommendations.join(" ")).not.toContain("X25519MLKEM768");
   });
 
-  it("rates classical key exchange as moderate and recommends X25519MLKEM768 (amazon.com)", () => {
+  it("rates classical X25519 key exchange High and recommends X25519MLKEM768 (amazon.com)", () => {
     const r = buildTlsReport(facts("amazon.com"));
     expect(r.keyExchange).toBe("classical");
-    expect(r.overall).toBe("moderate");
-    expect(r.findings[0]).toMatchObject({ severity: "moderate", title: "No post-quantum key exchange" });
+    expect(r.overall).toBe("high");
+    expect(r.findings[0]).toMatchObject({ severity: "high", title: "No post-quantum key exchange" });
     expect(r.findings[0].detail).toContain("`X25519`");
+    expect(r.findings[0].detail).toContain("December 30, 2026");
     expect(r.findings[0].detail).toContain("harvest now, decrypt later");
     expect(r.recommendations[0]).toContain("`X25519MLKEM768`");
   });
@@ -255,7 +272,7 @@ describe("buildTlsReport with real handshakes", () => {
     const r = buildTlsReport(facts("sha1-intermediate.badssl.com"));
     expect(r.overall).toBe("high");
     expect(titles(facts("sha1-intermediate.badssl.com"))).toEqual([
-      "moderate: No post-quantum key exchange",
+      "high: No post-quantum key exchange",
       "info: TLS 1.3 not used",
       "info: Certificate not trusted",
       "high: Certificates signed with SHA-1 or MD5",
@@ -268,7 +285,7 @@ describe("buildTlsReport with real handshakes", () => {
   it("explains a self-signed certificate (self-signed.badssl.com)", () => {
     const r = buildTlsReport(facts("self-signed.badssl.com"));
     expect(r.findings.find((x) => x.title === "Certificate not trusted")?.detail).toContain("self-signed");
-    expect(r.overall).toBe("moderate");
+    expect(r.findings.find((x) => x.title === "Certificate not trusted")?.severity).toBe("info");
   });
 
   it("treats RSA key transport as classical, without forward secrecy (static-rsa.badssl.com)", () => {
@@ -354,10 +371,10 @@ describe("chromeP256", () => {
     expect(chromeP256(facts("amazon.com"), before).detail).toContain("can choose a different chain");
   });
 
-  it("does not change the quantum rating", () => {
+  it("is reported apart from the quantum rating", () => {
     const r = buildTlsReport(facts("cloudflare.com"));
-    expect(r.overall).toBe("moderate");
     expect(JSON.stringify(r)).not.toContain("P-256 CA");
+    expect(chromeP256(facts("cloudflare.com"), new Date("2026-12-05")).detail).toContain("the U.S. government named P-256 for accelerated replacement");
   });
 });
 

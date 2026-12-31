@@ -77,8 +77,23 @@ describe("assessment", () => {
     expect(assessKey(p("rsa-1024.pub"), GITHUB).severity).toBe("high");
     expect(assessKey(p("rsa-2048.pub"), GITHUB).severity).toBe("moderate");
     expect(assessKey(p("rsa-4096.pub"), GITHUB).severity).toBe("moderate");
-    expect(assessKey(p("ed25519-256.pub"), GITHUB).severity).toBe("moderate");
-    expect(assessKey(p("ecdsa-256.pub"), GITHUB).severity).toBe("moderate");
+    expect(assessKey(p("ecdsa-384.pub"), GITHUB).severity).toBe("moderate");
+    expect(assessKey(p("ecdsa-521.pub"), GITHUB).severity).toBe("moderate");
+  });
+
+  it("rates Ed25519 and ECDSA P-256 keys High, citing the U.S. government statement", () => {
+    for (const f of ["ed25519-256.pub", "ecdsa-256.pub"]) {
+      const a = assessKey(p(f), GITHUB);
+      expect(a.severity, f).toBe("high");
+      expect(a.summary).toMatch(/U\.S\. government on December 30, 2026\. Not broken today\./);
+    }
+    const r = buildReport([p("ed25519-256.pub"), p("ecdsa-256.pub"), p("ecdsa-384.pub")], GITHUB);
+    expect(r.overall).toBe("high");
+    const f = r.findings.find((x) => x.title === "Keys the U.S. government says to replace quickly")!;
+    expect(f.count).toBe(2);
+    expect(f.detail).toMatch(/not say these curves are broken/);
+    expect(r.recommendations.join(" ")).toMatch(/ssh-keygen -t ecdsa -b 384/);
+    expect(r.recommendations.join(" ")).not.toMatch(/-t ed25519/);
   });
 
   it("never rates a recognized key as safe", () => {
@@ -91,7 +106,7 @@ describe("assessment", () => {
     const empty = buildReport([], GITHUB);
     expect(empty.overall).toBe("none");
     expect(empty.findings[0].detail).toMatch(/does not make the account quantum-safe/);
-    expect(buildReport([p("ed25519-256.pub")], GITHUB).overall).toBe("moderate");
+    expect(buildReport([p("rsa-4096.pub")], GITHUB).overall).toBe("moderate");
   });
 
   it("uses the worst finding as overall and counts algorithms", () => {
@@ -123,7 +138,7 @@ describe("assessment", () => {
   });
 
   it("reports expired keys without rating them", () => {
-    const r = buildReport([p("ed25519-256.pub")], GITLAB, { expired: 1 });
+    const r = buildReport([p("rsa-4096.pub")], GITLAB, { expired: 1 });
     expect(r.overall).toBe("moderate");
     expect(r.keyCount).toBe(1);
     expect(r.findings.find((f) => f.title === "Expired keys")?.count).toBe(1);

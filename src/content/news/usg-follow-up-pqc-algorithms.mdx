@@ -31,13 +31,17 @@ The target is NIST's post-quantum standards. Where an interim step is needed, in
 
 The statement does not mention RSA or symmetric algorithms such as AES. It lists P-384 and P-521 as exceptions, but they are not post-quantum.
 
+Our checks now rate keys, certificates and classic key exchange on the listed curves High, with this statement as the source. That includes P-256, Ed25519 and X25519, the Curve25519 key exchange most browsers and servers use when post-quantum key exchange is not available. High here does not mean broken: the agencies did not say these curves are broken, and no public attack breaks them today. Hybrid post-quantum key exchange such as X25519MLKEM768 is rated by its post-quantum part. P-384, P-521 and RSA of at least 2048 bits stay Moderate.
+
 <Check title="Check your SSH keys" service="github">
 
 1. Our GitHub and GitLab checks show the type of each public SSH and GPG key on an account. To check the keys on your own computer, run this command.
 
    <Terminal command={'for k in ~/.ssh/*.pub; do ssh-keygen -lf "$k"; done'} />
 
-2. The last word on each line is the key type. Keys marked `(ED25519)`, `(ECDSA)` with `256` at the start, or `(DSA)` are on the agencies' list. Replace `(DSA)` keys now.
+2. The last word on each line is the key type. Keys marked `(ED25519)`, `(ECDSA)` with `256` at the start, or `(DSA)` are on the agencies' list. Replace `(DSA)` keys now. If you need a replacement before a post-quantum type is available, this creates an ECDSA P-384 key, which is not on the list but is not post-quantum either:
+
+   <Terminal command="ssh-keygen -t ecdsa -b 384" />
 
 <Limits>
 

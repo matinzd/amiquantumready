@@ -11,10 +11,13 @@ const ADVICE: Record<BrowserResult["severity"], string[]> = {
   ],
   info: ["Update your browser to get the standard ML-KEM version."],
   moderate: [
-    "Update your browser. Post-quantum key exchange is on by default in Chrome 131 or later, Firefox 132 or later on desktop, and Safari on iOS 26 and macOS 26.",
+    "Update your browser. Post-quantum key exchange is on by default in Chrome and Edge 131 or later, Firefox 132 or later on desktop, and Safari on iOS 26 and macOS 26.",
     "If your browser is up to date, a VPN, company network proxy or antivirus that inspects HTTPS traffic may replace it with a classic connection. Try another network to compare.",
   ],
-  high: [],
+  high: [
+    "Update your browser. Post-quantum key exchange is on by default in Chrome and Edge 131 or later, Firefox 132 or later on desktop, and Safari on iOS 26 and macOS 26.",
+    "If your browser is up to date, a VPN, company network proxy or antivirus that inspects HTTPS traffic may replace it with a classic connection. Try another network to compare.",
+  ],
 };
 
 function render(r: BrowserResult): HTMLElement {

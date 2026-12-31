@@ -18,7 +18,7 @@ const accountFaqs = (p: Platform): Faq[] => [
   },
   {
     q: `Which ${p.name} SSH keys are quantum-vulnerable?`,
-    a: `All of them. A large future quantum computer could break RSA, ECDSA and Ed25519 keys, and as of ${p.checked}, ${p.name} accepts no post-quantum SSH key type. DSA keys and RSA keys below 2048 bits are weak today and get a High rating.`,
+    a: `All of them. A large future quantum computer could break RSA, ECDSA and Ed25519 keys, and as of ${p.checked}, ${p.name} accepts no post-quantum SSH key type. Ed25519 and ECDSA P-256 keys, including security keys, get a High rating, because on December 30, 2026 the U.S. government named these curves for accelerated replacement. DSA keys and RSA keys below 2048 bits are weak today and also get a High rating. RSA keys of 2048 bits or more and ECDSA P-384 keys get a Moderate rating.`,
   },
   {
     q: `Does ${p.name} use post-quantum cryptography for SSH?`,
@@ -38,7 +38,7 @@ export const FAQS = {
     },
     {
       q: "How do I test GitHub SSH keys for post-quantum readiness?",
-      a: `Enter a GitHub username in the GitHub check. It reads the account's public SSH and GPG keys from the GitHub API and rates RSA, ECDSA, Ed25519 and DSA keys. As of ${GITHUB.checked}, GitHub accepts no post-quantum SSH key type, so every SSH key it shows is quantum-vulnerable.`,
+      a: `Enter a GitHub username in the GitHub check. It reads the account's public SSH and GPG keys from the GitHub API and rates RSA, ECDSA, Ed25519 and DSA keys. As of ${GITHUB.checked}, GitHub accepts no post-quantum SSH key type, so every SSH key it shows is quantum-vulnerable. Ed25519 and ECDSA P-256 keys get a High rating, because the U.S. government named them for accelerated replacement on December 30, 2026.`,
     },
     {
       q: "Are my checks private?",
@@ -51,6 +51,10 @@ export const FAQS = {
     {
       q: "How do I check if my domain is quantum ready?",
       a: "Enter the domain in the search box. Your browser looks up the domain's DNSSEC keys through Google Public DNS, and the report names each signing algorithm and RSA key size with a rating. This free check covers DNSSEC only. To check the website's HTTPS key exchange and certificate, use the website check.",
+    },
+    {
+      q: "Why are ECDSA P-256 and Ed25519 DNSSEC keys rated High?",
+      a: "On December 30, 2026, ODNI, ONCD, the NSA, CISA and NIST said that cryptography based on elliptic curves other than P-384 and P-521, such as P-256 and Ed25519, should move to post-quantum cryptography on an accelerated timeline. That covers DNSSEC algorithms 13 (ECDSA P-256), 15 (Ed25519) and 16 (Ed448). They are not broken today. Until a post-quantum DNSSEC algorithm is standardized, RSA/SHA-256 (algorithm 8) with keys of at least 2048 bits and ECDSA P-384 (algorithm 14) are not on that list.",
     },
     {
       q: "Is there a post-quantum algorithm for DNSSEC?",
@@ -68,7 +72,7 @@ export const FAQS = {
     },
     {
       q: "Which PGP keys are quantum-vulnerable?",
-      a: "A large future quantum computer could break RSA, ECDSA, EdDSA, ECDH and X25519 keys. Encryption keys matter most, because messages encrypted today could be recorded and decrypted later. DSA keys, Elgamal keys and RSA keys below 2048 bits are deprecated and get a High rating.",
+      a: "A large future quantum computer could break RSA, ECDSA, EdDSA, ECDH and X25519 keys. Encryption keys matter most, because messages encrypted today could be recorded and decrypted later. DSA keys, Elgamal keys and RSA keys below 2048 bits are deprecated and get a High rating. Ed25519, X25519, Ed448, X448, NIST P-256 and Brainpool keys also get a High rating, because on December 30, 2026 the U.S. government named elliptic curves other than P-384 and P-521 for accelerated replacement.",
     },
     {
       q: "Is there post-quantum PGP?",
@@ -81,8 +85,8 @@ export const FAQS = {
       a: "Enter the website's hostname in the search box. Our server opens one TLS connection to it on port 443, offering the post-quantum X25519MLKEM768 key exchange and classic methods. The report shows which key exchange the server chose, the TLS version, and the certificate chain from the root down to the server certificate, with the key and signature of each certificate and a rating for each. The check is free and needs no sign-in.",
     },
     {
-      q: "Why are the certificates rated Moderate when the key exchange is post-quantum?",
-      a: "They protect against different attacks. The key exchange keeps traffic private, and traffic recorded today could be decrypted later if it is classic. The certificate proves the site's identity. A large quantum computer could forge it, but only while that computer exists and runs the attack, so recorded traffic is not at risk from this part. Public certificate authorities do not issue post-quantum certificates yet, so nearly every website gets a Moderate rating for its certificates.",
+      q: "Why are the certificates rated when the key exchange is post-quantum?",
+      a: "They protect against different attacks. The key exchange keeps traffic private, and traffic recorded today could be decrypted later if it is classic. The certificate proves the site's identity. A large quantum computer could forge it, but only while that computer exists and runs the attack, so recorded traffic is not at risk from this part. Public certificate authorities do not issue post-quantum certificates yet. RSA, P-384 and P-521 certificate keys get a Moderate rating. ECDSA P-256 and Ed25519 keys get a High rating, because on December 30, 2026 the U.S. government named them for accelerated replacement.",
     },
     {
       q: "Why is the root certificate's signature not rated?",
@@ -90,11 +94,11 @@ export const FAQS = {
     },
     {
       q: "Will Chrome stop trusting my site in 2027?",
-      a: 'It can, if a CA certificate in your chain has an ECDSA P-256 key. In a post on the CCADB public list on December 4, 2026, the Chrome Root Program wrote: "starting at 00:00:00 UTC on March 15, 2027, Chrome plans to block TLS server authentication certificates that chain to a root in the Chrome Root Store if any CA certificate in the chain has an ECDSA P-256 (secp256r1) key." The key of your own server certificate does not count: "A leaf certificate with a P-256 key will continue to work as long as no CA certificate in its chain uses P-256." The website check shows a Chrome status based on the chain it saw, but Chrome builds its own path and can choose a different chain. If your site is affected, ask your certificate authority or hosting provider for a certificate from a chain without P-256 CA keys before that date. Chrome recommends "P-384, or RSA with a modulus of at least 3072 bits." This is a trust deadline, not a quantum break, so it does not change the quantum rating.',
+      a: 'It can, if a CA certificate in your chain has an ECDSA P-256 key. In a post on the CCADB public list on December 4, 2026, the Chrome Root Program wrote: "starting at 00:00:00 UTC on March 15, 2027, Chrome plans to block TLS server authentication certificates that chain to a root in the Chrome Root Store if any CA certificate in the chain has an ECDSA P-256 (secp256r1) key." The key of your own server certificate does not count: "A leaf certificate with a P-256 key will continue to work as long as no CA certificate in its chain uses P-256." The website check shows a Chrome status based on the chain it saw, but Chrome builds its own path and can choose a different chain. If your site is affected, ask your certificate authority or hosting provider for a certificate from a chain without P-256 CA keys before that date. Chrome recommends "P-384, or RSA with a modulus of at least 3072 bits." This is a trust deadline, not a quantum break. Separately, the U.S. government named P-256 for accelerated replacement on December 30, 2026, so the check rates every P-256 key in the chain High.',
     },
     {
       q: "What if a website does not use post-quantum key exchange?",
-      a: "Our check offered X25519MLKEM768 and the server chose a classic method, such as X25519. Someone who records this traffic today could decrypt it later with a large quantum computer. The site owner can enable X25519MLKEM768 on the server or CDN. It needs TLS 1.3, and servers built with OpenSSL 3.5 or later offer it by default.",
+      a: "Our check offered X25519MLKEM768 and the server chose a classic method, such as X25519. Someone who records this traffic today could decrypt it later with a large quantum computer. X25519 and P-256 get a High rating, because the U.S. government named these curves for accelerated replacement on December 30, 2026. The site owner can enable X25519MLKEM768 on the server or CDN. It needs TLS 1.3, and servers built with OpenSSL 3.5 or later offer it by default.",
     },
     {
       q: "Why can the website check not reach a site?",
@@ -116,7 +120,7 @@ export const FAQS = {
     },
     {
       q: "Why are the host keys rated quantum-vulnerable?",
-      a: "A large future quantum computer could forge RSA, ECDSA and Ed25519 signatures and so impersonate the server. It would have to do this during the connection, so sessions recorded today are not at risk from the host key. The key exchange protects recorded sessions.",
+      a: "A large future quantum computer could forge RSA, ECDSA and Ed25519 signatures and so impersonate the server. It would have to do this during the connection, so sessions recorded today are not at risk from the host key. The key exchange protects recorded sessions. Ed25519, Ed448 and ECDSA P-256 host keys, and the classic curve25519 and P-256 key exchanges, get a High rating, because the U.S. government named these curves for accelerated replacement on December 30, 2026.",
     },
     {
       q: "My server still offers ssh-rsa or other legacy algorithms. Is that a problem?",
@@ -158,37 +162,37 @@ export const ALGORITHM_ROWS = [
   {
     check: "SSH keys on GitHub and GitLab.com",
     href: "/check/github/",
-    vulnerable: "RSA, ECDSA, Ed25519, DSA",
+    vulnerable: "RSA, ECDSA, Ed25519, DSA. Ed25519 and ECDSA P-256 are on the U.S. government's accelerated list.",
     postQuantum: `None for keys yet: as of ${GITHUB.checked}, neither host accepts a post-quantum SSH key type. Both protect the connection with hybrid ML-KEM key exchange (mlkem768x25519-sha256, FIPS 203).`,
   },
   {
     check: "GPG keys on GitHub and GitLab.com, and PGP keys for an email address",
     href: "/check/email/",
-    vulnerable: "RSA, DSA, Elgamal, ECDSA, EdDSA, ECDH, X25519",
+    vulnerable: "RSA, DSA, Elgamal, ECDSA, EdDSA, ECDH, X25519. Curves other than P-384 and P-521 are on the U.S. government's accelerated list.",
     postQuantum: "RFC 9980: ML-KEM (FIPS 203) for encryption, ML-DSA (FIPS 204) and SLH-DSA (FIPS 205) for signatures.",
   },
   {
     check: "DNSSEC signing keys of a domain",
     href: "/check/domain/",
-    vulnerable: "RSA, ECDSA, Ed25519, Ed448",
+    vulnerable: "RSA, ECDSA, Ed25519, Ed448. ECDSA P-256, Ed25519 and Ed448 are on the U.S. government's accelerated list.",
     postQuantum: "No standard yet. ML-DSA-44 (FIPS 204) is in IANA's registry as algorithm 18, but it is experimental.",
   },
   {
     check: "TLS key exchange and certificates of a website",
     href: "/check/websites/",
-    vulnerable: "X25519, ECDHE, DHE and RSA key exchange; RSA, ECDSA and EdDSA certificates",
+    vulnerable: "X25519, ECDHE, DHE and RSA key exchange; RSA, ECDSA and EdDSA certificates. X25519, P-256 and Ed25519 are on the U.S. government's accelerated list.",
     postQuantum: "X25519MLKEM768 for key exchange (FIPS 203). Public certificate authorities do not issue ML-DSA (FIPS 204) certificates yet.",
   },
   {
     check: "SSH servers (key exchange and host keys)",
     href: "/check/ssh-servers/",
-    vulnerable: "Classic key exchange (Curve25519, ECDH, Diffie-Hellman), RSA, ECDSA and Ed25519 host keys",
+    vulnerable: "Classic key exchange (Curve25519, ECDH, Diffie-Hellman), RSA, ECDSA and Ed25519 host keys. Curve25519, P-256 and Ed25519 are on the U.S. government's accelerated list.",
     postQuantum: "Hybrid key exchange: mlkem768x25519-sha256 (ML-KEM-768, FIPS 203) or sntrup761x25519-sha512 (NTRU Prime). For host keys, OpenSSH 10.6 added ssh-mldsa44-ed25519, a hybrid of ML-DSA-44 (FIPS 204) and Ed25519.",
   },
   {
     check: "TLS key exchange of your browser",
     href: "/check/browser/",
-    vulnerable: "X25519 and other classic key exchange",
+    vulnerable: "X25519 and other classic key exchange. X25519 and P-256 are on the U.S. government's accelerated list.",
     postQuantum: "X25519MLKEM768, a hybrid of X25519 and ML-KEM-768 (FIPS 203).",
   },
 ];
@@ -201,7 +205,7 @@ export const NIST_STANDARDS = [
 
 /** What each rating means. Shown on /learn/ and next to a report's overall rating. */
 export const RATING_TEXT: Record<Severity, string> = {
-  high: "Weak or deprecated today. Act now.",
+  high: "Weak or deprecated today, or named by the U.S. government for accelerated replacement. Act now.",
   moderate: "Not broken today, but a future quantum computer could break it.",
   info: "Useful context. No action needed now.",
   none: "Nothing to assess in the data we can see.",

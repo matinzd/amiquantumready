@@ -1,6 +1,6 @@
 // Runs the email PGP key check for #q=<email> and renders the report.
 
-import { SEVERITY_LABEL, type Severity } from "../lib/assess";
+import { SEVERITY_LABEL, weakToday, type Severity } from "../lib/assess";
 import { lookupEmailKey } from "../lib/keyserver";
 import { buildPgpReport, pgpKeyLabel } from "../lib/openpgp";
 import { ScanError } from "../lib/scan";
@@ -29,7 +29,7 @@ async function run(email: string, stale: () => boolean) {
       "div",
       `rounded-2xl p-6 text-white ${SEV_STYLE[sev].banner}`,
       el("p", "text-sm font-semibold tracking-wide text-white/80 uppercase", `Overall: ${SEVERITY_LABEL[sev]}`),
-      el("h2", "mt-1 text-2xl font-extrabold sm:text-3xl", HEADLINE[sev]),
+      el("h2", "mt-1 text-2xl font-extrabold sm:text-3xl", sev === "high" && !weakToday(report.findings) ? "PGP keys the U.S. government says to replace quickly" : HEADLINE[sev]),
       ratingNote(sev),
       el("p", "mt-1 font-mono break-all", email),
     );

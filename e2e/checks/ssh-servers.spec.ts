@@ -11,8 +11,8 @@ test("a github.com-like server", async ({ page }) => {
   const requests = await mockEndpoint(page, "/api/ssh/", { body: { result: SSH_GITHUB } });
   await page.goto("/check/ssh-servers/#q=git%40github.com");
 
-  await expect(overall(page)).toHaveText("Overall: Moderate");
-  await expect(report(page).getByRole("heading", { level: 2, name: "Post-quantum key exchange, quantum-vulnerable host keys" })).toBeVisible();
+  await expect(overall(page)).toHaveText("Overall: High");
+  await expect(report(page).getByRole("heading", { level: 2, name: "Post-quantum key exchange, host keys to replace" })).toBeVisible();
   await expect(report(page).getByText("github.com (port 22)")).toBeVisible();
   await expect(report(page).getByText("Offered", { exact: true })).toBeVisible();
   await expect(algorithm(page, "Key exchange", "mlkem768x25519-sha256")).toContainText("Post-quantum hybrid");
@@ -22,6 +22,7 @@ test("a github.com-like server", async ({ page }) => {
   await expect(legacy.locator("span").first()).toHaveText("Informational");
   await expect(legacy).toContainText("ssh-rsa");
   await expect(report(page).locator("article h3")).toHaveText([
+    "Host key algorithms the U.S. government says to replace quickly",
     "Host key algorithms a future quantum computer could forge",
     "Legacy host key algorithms offered for old clients",
     "Post-quantum key exchange available",
@@ -37,7 +38,7 @@ test("an OpenSSH 7.4 server", async ({ page }) => {
   await mockEndpoint(page, "/api/ssh/", { body: { result: SSH_OPENSSH_74 } });
   await page.goto("/check/ssh-servers/#q=old.example.com");
 
-  await expect(overall(page)).toHaveText("Overall: Moderate");
+  await expect(overall(page)).toHaveText("Overall: High");
   await expect(report(page).getByRole("heading", { level: 2, name: "No post-quantum key exchange" })).toBeVisible();
   await expect(report(page).getByText("Not offered", { exact: true })).toBeVisible();
   await expect(report(page).getByText("OpenSSH_7.4", { exact: true })).toBeVisible();

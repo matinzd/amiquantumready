@@ -1,7 +1,7 @@
 // Runs the website TLS check for #q=<host> through our server function and
 // renders the report.
 
-import { SEVERITY_LABEL, type Severity } from "../lib/assess";
+import { SEVERITY_LABEL, weakToday, type Severity } from "../lib/assess";
 import { normalizeHost, readCheckResponse, RATE_LIMITED_MESSAGE, type NetErrorKind } from "../lib/net/host";
 import {
   assessCert,
@@ -187,7 +187,7 @@ function render(host: string, f: TlsFacts, r: TlsReport): HTMLElement {
     "div",
     `rounded-2xl p-6 text-white ${SEV_STYLE[sev].banner}`,
     el("p", "text-sm font-semibold tracking-wide text-white/80 uppercase", `Overall: ${SEVERITY_LABEL[sev]}`),
-    el("h2", "mt-1 text-2xl font-extrabold sm:text-3xl", sev === "high" ? "Weak or deprecated TLS settings" : HEADLINE[r.keyExchange]),
+    el("h2", "mt-1 text-2xl font-extrabold sm:text-3xl", weakToday(r.findings) ? "Weak or deprecated TLS settings" : HEADLINE[r.keyExchange]),
     ratingNote(sev),
     el("p", "mt-1 font-mono break-all", host),
   );

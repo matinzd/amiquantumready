@@ -55,16 +55,25 @@ describe("assessPgpKey", () => {
     [1, 4096, "moderate"],
     [22, null, "moderate"],
     [18, null, "moderate"],
-    [27, null, "moderate"],
+    [27, null, "high"],
     [35, null, "none"],
     [30, null, "none"],
     [8, null, "none"],
     [99, null, "info"],
   ] as const)("algorithm %i (%s bits) is %s", (a, bits, sev) => expect(assessPgpKey(key(a, bits)).severity).toBe(sev));
 
+  it("rates curves other than P-384 and P-521 High (U.S. government list)", () => {
+    const ecc = (algorithm: number, curve: string | null) => assessPgpKey({ ...key(algorithm), curve }).severity;
+    expect(ecc(27, null)).toBe("high");
+    expect(ecc(28, null)).toBe("high");
+    expect(ecc(25, null)).toBe("high");
+    for (const c of ["Ed25519", "Curve25519", "NIST P-256", "brainpoolP384r1", "Curve448"]) expect(ecc(19, c), c).toBe("high");
+    for (const c of ["NIST P-384", "NIST P-521"]) expect(ecc(18, c), c).toBe("moderate");
+  });
+
   it("explains harvest-now-decrypt-later for encryption keys only", () => {
     expect(assessPgpKey(key(18)).summary).toMatch(/decrypted later/);
-    expect(assessPgpKey(key(27)).summary).toMatch(/forge signatures/);
+    expect(assessPgpKey({ ...key(19), curve: "NIST P-384" }).summary).toMatch(/forge signatures/);
     expect(assessPgpKey(key(1, 4096)).summary).toMatch(/decrypt messages sent to this key and forge its signatures/);
   });
 });
@@ -72,7 +81,7 @@ describe("assessPgpKey", () => {
 describe("buildPgpReport", () => {
   it("rates a classical key with a post-quantum subkey by its weakest key", async () => {
     const r = buildPgpReport(await parse("ed25519.asc"));
-    expect(r.overall).toBe("moderate");
+    expect(r.overall).toBe("high");
     expect(r.findings.find((f) => f.title === "Post-quantum PGP keys")?.count).toBe(1);
     expect(r.findings.find((f) => f.title.startsWith("PGP keys a future"))?.detail).toMatch(/1 encryption-capable and 1 signing-only key\b/);
   });

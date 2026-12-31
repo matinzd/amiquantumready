@@ -30,10 +30,20 @@ describe("assessTrace", () => {
     expect(assessTrace(parseTrace(trace("X25519Kyber768Draft00"))).severity).toBe("info");
   });
 
-  it("rates classic key exchange as moderate", () => {
-    const r = assessTrace(parseTrace(trace("X25519")));
+  it("rates classic X25519 and P-256 key exchange High (U.S. government list)", () => {
+    for (const k of ["X25519", "P-256"]) {
+      const r = assessTrace(parseTrace(trace(k)));
+      expect(r.severity, k).toBe("high");
+      expect(r.detail).toMatch(/Nothing is broken today/);
+      expect(r.detail).toMatch(/December 30, 2026/);
+    }
+  });
+
+  it("rates other classic key exchange as moderate", () => {
+    const r = assessTrace(parseTrace(trace("P-384")));
     expect(r.severity).toBe("moderate");
     expect(r.detail).toMatch(/Nothing is broken today/);
+    expect(r.detail).not.toMatch(/December 30/);
   });
 
   it("treats a missing kex as classic, not post-quantum", () => {

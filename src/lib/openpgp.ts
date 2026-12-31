@@ -5,8 +5,12 @@
 // (post-quantum OpenPGP, IDs 30-36), IANA OpenPGP registry (checked
 // 2026-11-30). ID 8 is not assigned by IANA; GnuPG 2.5 uses it in v5 keys for
 // its LibrePGP ML-KEM ("Kyber") composite.
+// Elliptic curve keys other than NIST P-384 and P-521 are High: the U.S.
+// government named them for accelerated replacement (see ./usg.ts).
+// Post-quantum composites are rated by their post-quantum part.
 
 import type { Finding, Severity } from "./assess";
+import { USG_DETAIL, USG_SUMMARY, isUsgCurve } from "./usg";
 
 type Use = "encrypt" | "sign" | "both";
 type Kind = "rsa" | "dsa" | "elgamal" | "ecc" | "pq";
@@ -158,12 +162,20 @@ export function pgpKeyLabel(k: PgpKey): string {
   return k.curve && a.kind !== "pq" ? `${a.name} ${k.curve}` : k.curve ? `${a.name} (${k.curve})` : a.name;
 }
 
+/** A classic elliptic curve key on a curve the U.S. government named for accelerated replacement (./usg.ts). */
+export function isUsgPgpKey(k: PgpKey): boolean {
+  if (PGP_ALGORITHMS[k.algorithm]?.kind !== "ecc") return false;
+  // X25519 (25), X448 (26), Ed25519 (27) and Ed448 (28): the algorithm is the curve.
+  return [25, 26, 27, 28].includes(k.algorithm) || isUsgCurve(k.curve);
+}
+
 export function assessPgpKey(k: PgpKey): { severity: Severity; summary: string } {
   const a = PGP_ALGORITHMS[k.algorithm];
   if (!a) return { severity: "info", summary: "We do not recognize this algorithm, so we could not assess it." };
   if (a.deprecated) return { severity: "high", summary: `Deprecated. ${a.deprecated}` };
   if (a.kind === "rsa" && (k.bits ?? 0) < 2048)
     return { severity: "high", summary: "RFC 9580 says implementations must not use RSA keys below 2048 bits." };
+  if (isUsgPgpKey(k)) return { severity: "high", summary: USG_SUMMARY };
   if (a.kind === "pq") {
     return k.algorithm === 8
       ? { severity: "none", summary: "Post-quantum encryption in GnuPG's LibrePGP format. Other OpenPGP tools use the RFC 9980 format." }
@@ -212,7 +224,8 @@ export function buildPgpReport(keys: PgpKey[], { inactive = 0, unreadable = 0 } 
     return { overall: findings.length ? "info" : "none", findings, recommendations };
   }
 
-  const high = count((r) => r.severity === "high");
+  const usg = count((r) => isUsgPgpKey(r.k));
+  const high = count((r) => r.severity === "high" && !isUsgPgpKey(r.k));
   const encrypt = count((r) => r.a?.kind !== "pq" && !!r.a && r.a.use !== "sign");
   const sign = count((r) => r.a?.kind !== "pq" && !!r.a && r.a.use === "sign");
   const midRsa = count((r) => r.a?.kind === "rsa" && !r.a.deprecated && (r.k.bits ?? 0) >= 2048 && (r.k.bits ?? 0) < 3072);
@@ -226,7 +239,21 @@ export function buildPgpReport(keys: PgpKey[], { inactive = 0, unreadable = 0 } 
       detail: "RFC 9580, the current OpenPGP standard, says implementations must not use DSA, must not encrypt to Elgamal, and must not use RSA keys below 2048 bits.",
       count: high,
     });
-    recommendations.push("Replace the deprecated PGP keys. Modern OpenPGP tools create Ed25519 signing keys with X25519 or post-quantum encryption subkeys.");
+    recommendations.push(
+      "Replace the deprecated PGP keys. Use post-quantum keys from RFC 9980 when your OpenPGP software supports them, or else RSA of at least 3072 bits.",
+    );
+  }
+  if (usg > 0) {
+    findings.push({
+      severity: "high",
+      title: "PGP keys the U.S. government says to replace quickly",
+      detail: `These keys use Ed25519, X25519, Ed448, X448, NIST P-256 or a Brainpool curve. ${USG_DETAIL}`,
+      count: usg,
+      usg: true,
+    });
+    recommendations.push(
+      "Plan to replace these keys. When your OpenPGP software supports RFC 9980, move to ML-DSA-65+Ed25519 for signing and ML-KEM-768+X25519 for encryption: the post-quantum part protects them. Until then, RSA of at least 3072 bits and NIST P-384 or P-521 are not on the accelerated list, but are not post-quantum.",
+    );
   }
   if (encrypt + sign > 0) {
     findings.push({
