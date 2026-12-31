@@ -6,13 +6,16 @@ test.beforeEach(async ({ page }) => {
   await page.clock.setFixedTime(new Date(2026, 11, 5, 12));
 });
 
-test("the news index shows the latest item's deadline and what to do", async ({ page }) => {
+test("the news index shows the latest item, what to do, and the key dates", async ({ page }) => {
   await page.goto("/news/");
   const latest = page.locator("article").first();
-  await expect(latest.getByRole("heading", { level: 2 })).toHaveText("Chrome plans to stop trusting P-256 certificate authorities on March 15, 2027");
-  await expect(latest.getByText("Action by")).toBeVisible();
-  await expect(latest.getByText("· 100 days left")).toBeVisible();
+  await expect(latest.getByRole("heading", { level: 2 })).toHaveText("Microsoft: most browsers already use post-quantum key exchange, even when the OS does not");
+  await expect(latest.getByText("What to do")).toBeVisible();
+  const keyDates = page.getByRole("region", { name: "Key dates" });
+  await expect(keyDates.getByText(/Chrome stops trusting/)).toBeVisible();
+  await expect(keyDates.getByText("· 100 days left")).toBeVisible();
   await expect(page.getByRole("heading", { name: "Earlier" })).toBeVisible();
+  await expect(page.locator("#chrome-p256-ca-distrust")).toBeVisible();
   await expect(page.locator("#nsa-immediate-actions-pqc")).toBeVisible();
 });
 
