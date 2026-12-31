@@ -1,0 +1,43 @@
+---
+# Summary of the Apple Root Certificate Program policy, version 2.1, section 1.7.1
+# (https://github.com/apple/apple-root-program/blob/main/policy.md). Keep it close to the source.
+date: "2026-12-10"
+badge: Platform change
+title: Apple will block ECDSA P-256 certificate authorities on March 15, 2027
+seoTitle: Apple to block P-256 CA certificates on March 15, 2027
+description: Apple's root program will block every CA certificate with an ECDSA P-256 key on March 15, 2027, and bars CAs from new P-256 certificates. Learn what to check.
+keywords: [Apple, Apple Root Program, P-256, ECDSA, certificate authority, Safari, iOS, macOS, HTTPS]
+relatedChecks: [websites]
+actionBy: "2027-03-15"
+brief:
+  what: Apple will block every CA certificate in its root program that has an ECDSA P-256 key, for every trust purpose, on March 15, 2027.
+  who: Websites and other services whose certificate chain includes a CA certificate with a P-256 key, and certificate authorities.
+  todo: If a CA in your chain uses P-256, ask your CA or hosting provider for a certificate from a chain without P-256 CA keys before March 15, 2027.
+source:
+  label: Read Apple's root program policy
+  url: https://github.com/apple/apple-root-program/blob/main/policy.md
+---
+
+On December 10, 2026, Apple published version 2.1 of its Root Certificate Program policy. A new section 1.7.1 sets dates for ECDSA P-256 keys in certificate authority (CA) certificates, for every trust purpose:
+
+- **Now:** a CA owner must not sign a subordinate CA certificate that has a P-256 key, including a cross-certificate.
+- **January 15, 2027:** a CA owner must not use a P-256 key to sign a subscriber certificate or a precertificate.
+- **March 15, 2027:** Apple will block all CA certificates currently in its root program that have a P-256 key.
+
+Apple says the block does not depend on the key in the subscriber (server) certificate. It also encourages CAs to stop issuing subscriber certificates that have a P-256 key, or that are signed with one, right away.
+
+The date matches [Chrome's](/news/chrome-p256-ca-distrust/), and Edge's. [Windows](/news/windows-p256-root-distrust/) plans to stop trusting P-256 root certificates earlier, on February 23, 2027. Apple's policy does not name specific Apple operating systems or versions.
+
+<Check title="Check your site" service="websites">
+
+1. Run our website check on your hostname. It flags every CA certificate in the chain with a P-256 key, including the root.
+
+2. If any CA certificate is flagged, the chain is likely affected by Apple's block as well as Chrome's.
+
+<Limits>
+
+The check sees the chain from one connection, and takes the root from the Mozilla list in Node.js when your server does not send it. Apple uses its own root store and can build a different path. You can also check by hand with the OpenSSL command in [our Chrome article](/news/chrome-p256-ca-distrust/#check-your-site).
+
+</Limits>
+
+</Check>

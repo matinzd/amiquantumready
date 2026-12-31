@@ -1,0 +1,44 @@
+---
+# Summary of the Microsoft Trusted Root Program announcement of December 4, 2026
+# (https://github.com/TrustedRootProgram/Program-Requirements/blob/main/Announcements.md). Keep it close to the source.
+date: "2026-12-04"
+order: 1
+badge: Platform change
+title: Windows plans to stop trusting ECDSA P-256 root certificates on February 23, 2027
+seoTitle: Windows to distrust P-256 root certificates on Feb 23, 2027
+description: Microsoft will remove trust in ECDSA P-256 root certificates, in Windows on February 23, 2027 and in Edge on March 15, 2027. Learn how to check your site.
+keywords: [Microsoft, Windows, Edge, Trusted Root Program, P-256, ECDSA, root certificate, certificate authority, HTTPS]
+relatedChecks: [websites]
+actionBy: "2027-02-23"
+brief:
+  what: Microsoft will remove trust in ECDSA P-256 root certificates from its Trusted Root Program, first in Windows, then in Edge.
+  who: Websites and services whose certificate chain ends at a root certificate with a P-256 key, and the people who reach them from Windows.
+  todo: Check the root of your certificate chain. If it has a P-256 key, ask your CA or hosting provider for a certificate from another root before February 23, 2027.
+source:
+  label: Read Microsoft's announcement
+  url: https://github.com/TrustedRootProgram/Program-Requirements/blob/main/Announcements.md
+---
+
+On December 4, 2026, the Microsoft Trusted Root Program announced that it will remove trust in ECDSA P-256 root certificates. Its timeline:
+
+- **Windows:** February 23, 2027.
+- **Microsoft Edge:** March 15, 2027, the same day as [Chrome's change](/news/chrome-p256-ca-distrust/).
+- **Other Microsoft products and platforms:** Microsoft is still evaluating plans and dates, and will give details later.
+
+The Windows date is 20 days before Chrome's. Microsoft says it is coordinating with the affected certificate authorities (CAs) and its product teams, and will give more guidance as the details are finalized. Its announcement links to an Edge blog post for the Edge changes.
+
+Microsoft's text names root certificates only. Chrome's rule is wider: it covers every CA certificate in the chain, so a chain with a P-256 intermediate CA is also affected in Chrome. If you replace a certificate because of either change, choose one where no CA certificate in the chain has a P-256 key.
+
+<Check title="Check your site" service="websites">
+
+1. Run our website check on your hostname. It shows the certificate chain up to the root, and flags every CA certificate with a P-256 key, including the root.
+
+2. Look at the root certificate at the top of the chain. If its key is ECDSA P-256, Windows plans to stop trusting the chain on February 23, 2027.
+
+<Limits>
+
+The check sees the chain from one connection, and takes the root from the Mozilla list in Node.js when your server does not send it. Windows uses its own root store and can build a different path. The check's Chrome status covers every CA certificate, not just the root, so it can flag chains that Windows still trusts.
+
+</Limits>
+
+</Check>
