@@ -1,0 +1,50 @@
+---
+# Summary of https://blog.cloudflare.com/pq-your-domain/. Keep it close to the source.
+date: "2026-12-11"
+badge: Product update
+title: Cloudflare reissues its managed certificates on P-384 by January 15, 2027
+seoTitle: Cloudflare moves managed certificates to P-384 by Jan 15, 2027
+description: Cloudflare is moving every managed certificate off P-256 CA chains by January 15, 2027. If you upload your own, replace it before February 23, 2027.
+keywords: [Cloudflare, P-256, P-384, certificate authority, custom certificates, X25519MLKEM768, origin servers, Cloudflare Tunnel, ML-DSA]
+relatedChecks: [websites]
+actionBy: "2027-02-23"
+brief:
+  what: Cloudflare is reissuing every certificate it manages that chains to a P-256 CA, on a chain with only P-384 CA keys, by January 15, 2027.
+  who: Sites proxied by Cloudflare. Those that upload their own certificates must act themselves.
+  todo: Managed certificates need nothing. If you upload your own, check each chain for a P-256 CA and replace it before February 23, 2027.
+source:
+  label: Read Cloudflare's post
+  url: https://blog.cloudflare.com/pq-your-domain/
+---
+
+On December 11, 2026, Cloudflare published guidance for sites it proxies, after [Chrome](/news/chrome-p256-ca-distrust/), [Apple](/news/apple-p256-ca-block/), Edge and [Windows](/news/windows-p256-root-distrust/) announced that they will stop trusting P-256 certificate authorities (CAs). Its most time-sensitive change: it is reissuing the certificates it manages on the connection between visitors and Cloudflare by January 15, 2027, without waiting for renewals.
+
+Each managed certificate with a P-256 CA key in its chain moves to a chain with only P-384 CA keys, and its own key moves from P-256 to P-384. Cloudflare says P-384 is not post-quantum, but gives a larger security margin until browsers trust post-quantum certificates. It plans to launch those for the public web in early 2027.
+
+If you upload your own certificates, you may need to replace them yourself, or move to a Cloudflare-managed certificate, before February 23, 2027, the Windows date.
+
+### Post-quantum encryption
+
+- **Visitors:** post-quantum encryption (X25519MLKEM768) is on by default, but needs TLS 1.3. Check that you have not turned TLS 1.3 off. You can also set TLS 1.3 as the minimum version, which turns away older clients. Cloudflare said a setting that turns away clients without post-quantum encryption would come before the end of December.
+- **Your origin server:** about once a month, Cloudflare checks which key exchanges your origin supports, and uses X25519MLKEM768 when it finds it. To require it, choose the post-quantum hybrid compliance option in the dashboard. Then a TLS 1.3 origin without it returns a 525 error instead of a classic connection, so test your origin first.
+- **Origins you cannot update:** put them behind Cloudflare Tunnel, which already uses X25519MLKEM768. Cloudflare plans post-quantum certificates for Tunnel in January 2027, on by default from February.
+
+For origin certificates, Cloudflare already accepts private ML-DSA certificates, and plans to issue ML-DSA certificates from its Origin CA in January 2027.
+
+<Check title="Check an uploaded certificate" service="websites">
+
+1. To check by hand, run this command with OpenSSL 3.0 or later. Replace `example.com` with your hostname.
+
+   <Terminal command="openssl s_client -connect example.com:443 -servername example.com </dev/null 2>/dev/null | grep -E '^ *[0-9]+ s:|a:PKEY'" />
+
+2. Each line that starts with a number is one certificate. Certificate 0 is your own. Certificates 1 and higher are CAs.
+
+3. If an `a:PKEY` line under a CA shows `prime256v1` (or `256 bit` with an EC key), replace the certificate before February 23, 2027.
+
+<Limits>
+
+The command shows only the certificates the server sends, and usually not the root. Our website check also shows the root and flags every P-256 CA key. To test your origin's post-quantum key exchange, see [our earlier Cloudflare article](/news/cloudflare-fully-post-quantum-2027/#check-your-origin-server).
+
+</Limits>
+
+</Check>

@@ -36,8 +36,13 @@
 // section 2.3 (mlkem768nistp256-sha256, mlkem1024nistp384-sha384). RFC 9142
 // lists ecdh-sha2-* (any curve) as MAY, so it is classical here.
 // Ciphers and MACs are not quantum issues; the report labels them legacy.
+// Classic key exchange and host keys on elliptic curves other than P-384 and
+// P-521 (Curve25519, Curve448, P-256) are High: the U.S. government named them
+// for accelerated replacement (see ../usg.ts). Hybrids such as
+// mlkem768x25519-sha256 are rated by their post-quantum part.
 
 import type { Finding, Severity } from "../assess";
+import { USG_DETAIL } from "../usg";
 import type { SshServerResult } from "./server";
 
 export type Mark = "post-quantum" | "quantum-vulnerable" | "legacy" | "signal" | "unknown" | "ok";
@@ -47,6 +52,8 @@ export interface Rated {
   mark: Mark;
   /** For legacy names: a source calls it weak (see the rule above), so it is High when nothing else is offered. */
   weak?: boolean;
+  /** On the U.S. government's accelerated list (../usg.ts). */
+  usg?: boolean;
 }
 
 const PQ_KEX = new Set([
@@ -73,6 +80,10 @@ const CLASSICAL_KEX = new Set([
   "rsa2048-sha256",
 ]);
 
+/** Classic methods on curves the U.S. government named for accelerated replacement. */
+const USG_KEX = new Set(["curve25519-sha256", "curve25519-sha256@libssh.org", "curve448-sha512", "ecdh-sha2-nistp256"]);
+const USG_GSS_KEX = /^gss-(curve25519-sha256|curve448-sha512|nistp256-sha256)-/;
+
 /** RFC 9142: MUST NOT (rsa1024-sha1) or SHOULD NOT (the others). */
 const DEPRECATED_KEX = new Set(["diffie-hellman-group1-sha1", "diffie-hellman-group-exchange-sha1", "rsa1024-sha1"]);
 const DEPRECATED_GSS_KEX = /^gss-(group1-sha1|gex-sha1|group14-sha1)-/;
@@ -97,6 +108,12 @@ const CLASSICAL_HOST_KEY = new Set(
     "sk-ecdsa-sha2-nistp256@openssh.com",
   ].flatMap((n) => [n, n.replace(/(@openssh\.com)?$/, "-cert-v01@openssh.com")]),
 );
+const USG_HOST_KEY = new Set(
+  ["ssh-ed25519", "ssh-ed448", "ecdsa-sha2-nistp256", "sk-ssh-ed25519@openssh.com", "sk-ecdsa-sha2-nistp256@openssh.com"].flatMap((n) => [
+    n,
+    n.replace(/(@openssh\.com)?$/, "-cert-v01@openssh.com"),
+  ]),
+);
 const SHA1_RSA_HOST_KEY = new Set(["ssh-rsa", "ssh-rsa-cert-v01@openssh.com"]);
 const DSA_HOST_KEY = new Set(["ssh-dss", "ssh-dss-cert-v01@openssh.com"]);
 
@@ -112,6 +129,7 @@ export function rateKex(name: string): Rated {
   if (PQ_KEX.has(name)) return { name, mark: "post-quantum" };
   if (DEPRECATED_KEX.has(name) || DEPRECATED_GSS_KEX.test(name)) return { name, mark: "legacy", weak: true };
   if (SHA1_KEX.has(name)) return { name, mark: "legacy" };
+  if (USG_KEX.has(name) || USG_GSS_KEX.test(name)) return { name, mark: "quantum-vulnerable", usg: true };
   if (CLASSICAL_KEX.has(name) || CLASSICAL_GSS_KEX.test(name) || name.startsWith("ecdh-sha2-")) return { name, mark: "quantum-vulnerable" };
   if (KEX_SIGNALS.has(name)) return { name, mark: "signal" };
   return { name, mark: "unknown" };
@@ -120,6 +138,7 @@ export function rateKex(name: string): Rated {
 export function rateHostKey(name: string): Rated {
   if (PQ_HOST_KEY.has(name)) return { name, mark: "post-quantum" };
   if (SHA1_RSA_HOST_KEY.has(name) || DSA_HOST_KEY.has(name)) return { name, mark: "legacy", weak: true };
+  if (USG_HOST_KEY.has(name)) return { name, mark: "quantum-vulnerable", usg: true };
   if (CLASSICAL_HOST_KEY.has(name)) return { name, mark: "quantum-vulnerable" };
   return { name, mark: "unknown" };
 }
@@ -173,7 +192,8 @@ interface Category {
 export function buildSshServerReport(r: SshServerResult): SshServerReport {
   const findings: Finding[] = [];
   const recommendations: string[] = [];
-  const add = (severity: Severity, title: string, detail: string) => findings.push({ severity, title, detail, count: 0 });
+  const add = (severity: Severity, title: string, detail: string, usg = false) =>
+    findings.push({ severity, title, detail, count: 0, ...(usg ? { usg: true as const } : {}) });
   const kex = r.kex.map(rateKex);
   const hostKey = r.hostKey.map(rateHostKey);
   const of = (list: Rated[], mark: Mark) => list.filter((x) => x.mark === mark).map((x) => x.name);
@@ -224,10 +244,14 @@ export function buildSshServerReport(r: SshServerResult): SshServerReport {
       `This server offers ${names(pqKex)}, which combine${pqKex.length === 1 ? "s" : ""} a classic method with a post-quantum one. The client chooses the method${clients.length ? `: ${clients.join(", and ")}` : ""}. A client that supports none of these falls back to a classic method, which a large future quantum computer could break.`,
     );
   } else if (kex.some((x) => x.mark === "quantum-vulnerable" || x.mark === "legacy")) {
+    const usgKex = kex.filter((x) => x.usg).map((x) => x.name);
     add(
-      "moderate",
+      usgKex.length > 0 ? "high" : "moderate",
       "No post-quantum key exchange",
-      'This server offers only classic key exchange methods. Someone who records SSH sessions with this server today could decrypt them later with a large quantum computer ("harvest now, decrypt later"). Nothing is broken today.',
+      `This server offers only classic key exchange methods. Someone who records SSH sessions with this server today could decrypt them later with a large quantum computer ("harvest now, decrypt later"). Nothing is broken today.${
+        usgKex.length > 0 ? ` It offers ${names(usgKex)}, and current clients usually choose one of them. ${USG_DETAIL}` : ""
+      }`,
+      usgKex.length > 0,
     );
     recommendations.push(
       "Upgrade the server to OpenSSH 9.9 or later, which offers `mlkem768x25519-sha256` by default (OpenSSH 10.0 and later clients use it by default). For other SSH servers, check whether they support ML-KEM key exchange.",
@@ -243,7 +267,7 @@ export function buildSshServerReport(r: SshServerResult): SshServerReport {
         old.some((n) => rateKex(n).weak) && "RFC 9142 says methods that use SHA-1 with a 1024-bit group or key, or SHA-1 group exchange, should not or must not be used",
         old.includes("diffie-hellman-group14-sha1") && "RFC 9142 still allows `diffie-hellman-group14-sha1` but says to use it only as a last resort, because it uses SHA-1",
       ]),
-    fix: "Enable a current key exchange method such as `mlkem768x25519-sha256` or `curve25519-sha256`.",
+    fix: "Enable a current key exchange method such as `mlkem768x25519-sha256`.",
   });
   const unknownKex = of(kex, "unknown");
   if (unknownKex.length > 0) add("info", "Unrecognized key exchange methods", `We do not recognize ${names(unknownKex)}, so we could not rate them.`);
@@ -251,11 +275,20 @@ export function buildSshServerReport(r: SshServerResult): SshServerReport {
   // Host keys: a forgery needs a quantum computer during the connection.
   const pqHostKey = of(hostKey, "post-quantum");
   const classicalHostKey = hostKey.filter((x) => x.mark === "quantum-vulnerable" || x.mark === "legacy");
-  if (classicalHostKey.length > 0) {
+  const usgHostKey = hostKey.filter((x) => x.usg).map((x) => x.name);
+  if (classicalHostKey.some((x) => !x.usg)) {
     add(
       "moderate",
       "Host key algorithms a future quantum computer could forge",
       "The server proves its identity with a host key signature. A large future quantum computer could forge RSA, ECDSA and EdDSA signatures and so impersonate the server. It would have to do this during the connection, so sessions recorded today are not at risk from this part.",
+    );
+  }
+  if (usgHostKey.length > 0) {
+    add(
+      "high",
+      "Host key algorithms the U.S. government says to replace quickly",
+      `This server offers ${names(usgHostKey)}, and current clients usually prefer them. ${USG_DETAIL}`,
+      true,
     );
   }
   if (pqHostKey.length > 0) {
@@ -271,7 +304,7 @@ export function buildSshServerReport(r: SshServerResult): SshServerReport {
           "`ssh-rsa` is the name for RSA signatures with SHA-1, not for the RSA key type: OpenSSH 8.8 turned it off by default because SHA-1 is cryptographically broken, and RFC 8332 calls it deficient. A client can use the same RSA key with `rsa-sha2-256` or `rsa-sha2-512`",
         old.some((n) => DSA_HOST_KEY.has(n)) && "DSA (`ssh-dss`) is limited to 1024-bit keys and SHA-1: OpenSSH 10.0 removed it as \"the weak DSA signature algorithm\"",
       ]),
-    fix: "Offer `rsa-sha2-512` and `rsa-sha2-256` for the RSA key, or add an Ed25519 host key.",
+    fix: "Offer `rsa-sha2-512` and `rsa-sha2-256` for the RSA key, or add an ECDSA P-384 host key.",
   });
   const unknownHostKey = of(hostKey, "unknown");
   if (unknownHostKey.length > 0) add("info", "Unrecognized host key algorithms", `We do not recognize ${names(unknownHostKey)}, so we could not rate them.`);
@@ -303,7 +336,13 @@ export function buildSshServerReport(r: SshServerResult): SshServerReport {
     fix: "Enable a current MAC such as `hmac-sha2-256-etm@openssh.com`.",
   });
 
-  if (classicalHostKey.length > 0 && pqHostKey.length === 0) {
+  if (usgHostKey.length > 0) {
+    recommendations.push(
+      pqHostKey.length > 0
+        ? `Clients that support \`ssh-mldsa44-ed25519\` already use it. For older clients, plan to replace ${names(usgHostKey)} host keys with an ECDSA P-384 (\`ecdsa-sha2-nistp384\`) or RSA host key. Clients warn when a host key changes, so tell your users first.`
+        : `Plan to replace ${names(usgHostKey)} host keys. OpenSSH 10.6 and later offer \`ssh-mldsa44-ed25519\`, which pairs Ed25519 with the post-quantum ML-DSA-44. Until your clients support it, an ECDSA P-384 (\`ecdsa-sha2-nistp384\`) or RSA host key is not on the U.S. government's accelerated list, though it is not post-quantum. Clients warn when a host key changes, so tell your users first.`,
+    );
+  } else if (classicalHostKey.length > 0 && pqHostKey.length === 0) {
     recommendations.push("No change is needed for host keys now. Add a post-quantum host key when your SSH server and clients support one.");
   }
   recommendations.push("Follow expert sources such as the Cryptography Incident Review Group (cirg.org) for verified news on cryptanalysis.");

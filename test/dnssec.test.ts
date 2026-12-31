@@ -43,8 +43,13 @@ describe("assessDnskey", () => {
     expect(assessDnskey(key(a, 2048)).severity).toBe("high");
   });
   it("rates RSA below 2048 bits as high", () => expect(assessDnskey(key(8, 1024)).severity).toBe("high"));
-  it.each([[8, 2048], [10, 4096], [13], [14], [15], [16], [17], [23]])("rates algorithm %i as moderate", (a, bits?: number) => {
+  it.each([[8, 2048], [10, 4096], [14], [17], [23]])("rates algorithm %i as moderate", (a, bits?: number) => {
     expect(assessDnskey(key(a, bits ?? null)).severity).toBe("moderate");
+  });
+  it.each([13, 15, 16])("rates algorithm %i as high (U.S. government list)", (a) => {
+    const r = assessDnskey(key(a));
+    expect(r.severity).toBe("high");
+    expect(r.summary).toMatch(/Not broken today/);
   });
   it("never rates the experimental ML-DSA algorithm as no findings", () => {
     expect(assessDnskey(key(18)).severity).toBe("info");
@@ -67,15 +72,17 @@ describe("buildDomainReport", () => {
     expect(r.findings.find((f) => f.title === "RSA keys below 2048 bits")?.count).toBe(2);
   });
 
-  it("rates modern algorithms as moderate and names the parent zones", () => {
+  it("rates ECDSA P-256 zones as high and names the parent zones", () => {
     const r = buildDomainReport(facts({ keys: keys("cloudflare.com"), chain: { root: [8], tld: [13], tldName: "com" } }));
-    expect(r.overall).toBe("moderate");
+    expect(r.overall).toBe("high");
+    expect(r.findings.find((f) => f.title === "DNSSEC keys the U.S. government says to replace quickly")?.count).toBe(keys("cloudflare.com").length);
+    expect(r.recommendations.join(" ")).toMatch(/algorithm 14/);
     expect(JSON.stringify(r)).toMatch(/root zone uses RSA\/SHA-256, and \.com uses ECDSA P-256\/SHA-256/);
   });
 
   it("treats a validation failure as a configuration problem, not a weakness", () => {
     const r = buildDomainReport(facts({ keys: keys("cloudflare.com"), validated: false, validationError: "No DNSKEY matches DS RRs" }));
-    expect(r.overall).toBe("moderate");
+    expect(r.overall).toBe("high");
     const f = r.findings.find((x) => x.title.startsWith("Google Public DNS could not validate"));
     expect(f?.severity).toBe("info");
     expect(f?.detail).toMatch(/No DNSKEY matches DS RRs/);

@@ -17,8 +17,14 @@
 // provided in the form of a self-signed certificate, this self-signed
 // certificate is not included as part of the prospective certification path."
 // So a SHA-1 self-signature on a root is not a weakness.
+//
+// Elliptic curves other than P-384 and P-521 (P-256, X25519, Ed25519, ...) are
+// High, for key exchange and certificate keys: the U.S. government named them
+// for accelerated replacement (see ../usg.ts). X25519MLKEM768 is rated by its
+// ML-KEM part.
 
 import type { Finding, Severity } from "../assess";
+import { USG_DETAIL, USG_SUMMARY, isUsgCurve } from "../usg";
 
 export type CertRole = "server" | "intermediate" | "root";
 
@@ -133,6 +139,12 @@ export function validity(c: CertInfo, now: Date): Validity {
  * Rates one certificate by its own key and by the signature its issuer made on
  * it. For a root, only the key counts: its self-signature is not used for trust.
  */
+/** A certificate key on a curve the U.S. government named for accelerated replacement (../usg.ts). */
+export const isUsgCertKey = (c: CertInfo) => c.keyType === "ed25519" || c.keyType === "ed448" || (c.keyType === "ec" && isUsgCurve(c.curve));
+
+/** A classic key exchange on such a curve, such as X25519 or P-256. Hybrids with ML-KEM are not. */
+export const isUsgKeyExchange = (f: TlsFacts) => keyExchangeKind(f) === "classical" && isUsgCurve(f.group);
+
 export function assessCert(c: CertInfo): { severity: Severity; summary: string } {
   const root = c.role === "root";
   // A root's self-signature is not checked, so any algorithm counts as known.
@@ -145,6 +157,7 @@ export function assessCert(c: CertInfo): { severity: Severity; summary: string }
   const keyPq = isPqKey(c.keyType);
   if ((!keyPq && !CLASSICAL_KEYS.has(c.keyType)) || !sig)
     return { severity: "info", summary: "We do not recognize this key type or signature algorithm, so we could not assess it." };
+  if (isUsgCertKey(c)) return { severity: "high", summary: USG_SUMMARY };
   if (root) {
     if (keyPq) return { severity: "none", summary: "Post-quantum key." };
     return {
@@ -259,7 +272,7 @@ export function chromeP256(f: TlsFacts, now: Date): ChromeP256 {
       enforced
         ? "Chrome's planned date (March 15, 2027) has passed. The Chrome Root Program expects Chrome 164 and later to reject certificates whose chain to a Chrome root relies on such a CA certificate, and affected sites to show a certificate error."
         : "From March 15, 2027, Chrome plans to block certificates whose chain to a Chrome root relies on such a CA certificate, and affected sites will show a certificate error."
-    } The Chrome Root Program links this to the move to post-quantum cryptography. It is not a quantum break, and it does not change the quantum rating. Chrome builds its own path and can choose a different chain, so this result is based on the chain our check saw.`,
+    } The Chrome Root Program links this to the move to post-quantum cryptography. It is not a quantum break. Separately, the U.S. government named P-256 for accelerated replacement, so the report rates P-256 keys High. Chrome builds its own path and can choose a different chain, so this result is based on the chain our check saw.`,
     recommendation:
       "Ask your certificate authority or hosting provider for a certificate from a chain without P-256 CA keys (the Chrome Root Program recommends P-384, or RSA of at least 3072 bits)" +
       (enforced ? "." : ", and install it before March 15, 2027."),
@@ -289,11 +302,15 @@ export function buildTlsReport(f: TlsFacts): TlsReport {
     });
   } else if (kind === "classical") {
     const noFs = keyExchangeLabel(f) === "RSA key transport" ? " This method also has no forward secrecy: anyone who gets the server's private key later can decrypt recorded traffic, even without a quantum computer." : "";
+    const usg = isUsgKeyExchange(f)
+      ? ` ${kex} is also on the U.S. government's accelerated list: on December 30, 2026, it said elliptic curves other than P-384 and P-521 should move to post-quantum cryptography quickly. Traffic recorded today is exposed for as long as it stays sensitive.`
+      : "";
     findings.push({
-      severity: "moderate",
+      severity: isUsgKeyExchange(f) ? "high" : "moderate",
       title: "No post-quantum key exchange",
-      detail: `Our check offered the post-quantum ${"`X25519MLKEM768`"}, but the server chose ${kex}, a classic method. Someone who records this traffic today could decrypt it later with a large quantum computer ("harvest now, decrypt later"). Nothing is broken today.${noFs}`,
+      detail: `Our check offered the post-quantum ${"`X25519MLKEM768`"}, but the server chose ${kex}, a classic method. Someone who records this traffic today could decrypt it later with a large quantum computer ("harvest now, decrypt later"). Nothing is broken today.${noFs}${usg}`,
       count: 0,
+      ...(usg ? { usg: true as const } : {}),
     });
   } else {
     findings.push({
@@ -335,7 +352,8 @@ export function buildTlsReport(f: TlsFacts): TlsReport {
   const shortRsa = count(({ c }) => isRsa(c) && (c.keyBits ?? 0) < 2048);
   const weakSig = count(({ c }) => c.role !== "root" && !!SIGNATURES[c.signatureOid]?.weak);
   const dsa = count(({ c }) => c.keyType === "dsa");
-  const moderate = count(({ a }) => a.severity === "moderate" || a.severity === "high");
+  const usgCerts = count(({ c, a }) => a.severity === "high" && isUsgCertKey(c));
+  const moderate = count(({ c, a }) => a.severity === "moderate" || (a.severity === "high" && !isUsgCertKey(c)));
   const pq = count(({ a }) => a.severity === "none");
   const unknown = count(({ a }) => a.severity === "info");
 
@@ -364,8 +382,19 @@ export function buildTlsReport(f: TlsFacts): TlsReport {
       count: dsa,
     });
   }
-  if (shortRsa + weakSig + dsa > 0) {
-    recommendations.push("Replace the weak certificates. Use ECDSA P-256 or RSA of at least 2048 bits, signed with SHA-256 or stronger.");
+  if (usgCerts > 0) {
+    findings.push({
+      severity: "high",
+      title: "Certificate keys the U.S. government says to replace quickly",
+      detail: `These certificates have ECDSA P-256, Ed25519 or Ed448 keys. ${USG_DETAIL} Public certificate authorities do not issue post-quantum certificates yet.`,
+      count: usgCerts,
+      usg: true,
+    });
+  }
+  if (shortRsa + weakSig + dsa + usgCerts > 0) {
+    recommendations.push(
+      "Replace the High-rated certificates with ones from a chain that uses ECDSA P-384 or RSA of at least 3072 bits, signed with SHA-256 or stronger. These are not post-quantum, but are not on the U.S. government's accelerated list, and they also meet the Chrome, Apple and Windows P-256 changes.",
+    );
   }
 
   if (moderate > 0) {

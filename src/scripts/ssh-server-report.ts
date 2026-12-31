@@ -1,6 +1,6 @@
 // Runs the SSH server check for #q=<host> through POST /api/ssh/ and renders the report.
 
-import { SEVERITY_LABEL, type Severity } from "../lib/assess";
+import { SEVERITY_LABEL, weakToday, type Severity } from "../lib/assess";
 import { normalizeHost, readCheckResponse, RATE_LIMITED_MESSAGE, type NetErrorKind } from "../lib/net/host";
 import { buildSshServerReport, rateCipher, rateHostKey, rateKex, rateMac, type Mark, type Rated, type SshServerReport } from "../lib/ssh/rating";
 import type { SshServerResult } from "../lib/ssh/server";
@@ -32,7 +32,8 @@ function headline(report: SshServerReport): string {
   const pq = report.pqKex.length > 0;
   switch (report.overall) {
     case "high":
-      return "Only weak algorithms offered for some parts";
+      if (weakToday(report.findings)) return "Only weak algorithms offered for some parts";
+      return pq ? "Post-quantum key exchange, host keys to replace" : "No post-quantum key exchange";
     case "moderate":
       return pq ? "Post-quantum key exchange, quantum-vulnerable host keys" : "No post-quantum key exchange";
     case "info":

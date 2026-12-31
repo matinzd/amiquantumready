@@ -9,11 +9,13 @@ test.beforeEach(async ({ page }) => {
 test("the news index shows the latest item, what to do, and the key dates", async ({ page }) => {
   await page.goto("/news/");
   const latest = page.locator("article").first();
-  await expect(latest.getByRole("heading", { level: 2 })).toHaveText("Microsoft: most browsers already use post-quantum key exchange, even when the OS does not");
+  await expect(latest.getByRole("heading", { level: 2 })).toHaveText("U.S. agencies name the algorithms to replace first, including P-256 and Ed25519");
   await expect(latest.getByText("What to do")).toBeVisible();
   const keyDates = page.getByRole("region", { name: "Key dates" });
-  await expect(keyDates.getByText(/Chrome stops trusting/)).toBeVisible();
-  await expect(keyDates.getByText("· 100 days left")).toBeVisible();
+  const chrome = keyDates.getByRole("link", { name: /Chrome stops trusting/ });
+  await expect(chrome).toBeVisible();
+  await expect(chrome.getByText("· 100 days left")).toBeVisible();
+  await expect(keyDates.getByRole("link", { name: /Microsoft will remove trust/ }).getByText("· 80 days left")).toBeVisible();
   await expect(page.getByRole("heading", { name: "Earlier" })).toBeVisible();
   await expect(page.locator("#chrome-p256-ca-distrust")).toBeVisible();
   await expect(page.locator("#nsa-immediate-actions-pqc")).toBeVisible();

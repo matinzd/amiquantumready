@@ -1,0 +1,52 @@
+---
+# Summary of the USG follow-up joint statement of December 30, 2026, as published by NIST
+# (https://www.nist.gov/news-events/news/2026/12/usg-follow-joint-statement-post-quantum-cryptography),
+# also on nsa.gov and cisa.gov. Keep it close to the source.
+date: "2026-12-30"
+badge: Government advisory
+title: U.S. agencies name the algorithms to replace first, including P-256 and Ed25519
+seoTitle: "US follow-up PQC statement: replace DSA, P-256 and Ed25519 first"
+description: ODNI, ONCD, NSA, CISA and NIST say DSA, old Diffie-Hellman groups, pairing curves, P-256 and Ed25519 should move to post-quantum cryptography first.
+keywords: [NSA, CISA, NIST, ONCD, ODNI, joint statement, post-quantum cryptography, DSA, Diffie-Hellman, P-256, Ed25519, elliptic curve, CNSA 2.0]
+relatedChecks: [github, gitlab, ssh-servers, websites, domain, email]
+brief:
+  what: Five U.S. agencies list the algorithms to move to post-quantum cryptography first. DSA, deprecated Diffie-Hellman groups and pairing-based cryptography should be mitigated immediately.
+  who: Anyone who uses DSA, P-256, Ed25519 or other elliptic curves except P-384 and P-521 to protect sensitive information, starting with high-value and internet-facing systems.
+  todo: Replace DSA keys and deprecated Diffie-Hellman groups now. Plan a quick move from P-256 and Ed25519 to NIST's post-quantum standards.
+source:
+  label: Read the joint statement (NIST)
+  url: https://www.nist.gov/news-events/news/2026/12/usg-follow-joint-statement-post-quantum-cryptography
+---
+
+On December 30, 2026, the Office of the Director of National Intelligence, the Office of the National Cyber Director, the NSA, CISA and NIST published a follow-up to their [December 2 joint statement](/news/joint-statement-pqc-migration/). They say their assessment has not changed: discoveries by U.S. frontier AI labs “pose a risk to some traditional public key cryptography”. This statement names the algorithms to move to post-quantum cryptography on an accelerated timeline:
+
+- DSA (Digital Signature Algorithm)
+- Deprecated Diffie-Hellman groups, such as IKE groups 22, 23 and 24
+- Pairing-based elliptic curve cryptography
+- Cryptography based on prime field elliptic curves other than P-384 and P-521, “such as EC DH P-256, EC DSA P-256, or Ed25519”
+
+The agencies say DSA, the deprecated Diffie-Hellman groups and pairing-based cryptography are the most vulnerable. They should be mitigated immediately: switch to approved cryptography, add compensating controls that remove exposure to attack, or add layers of protection until the update is done. Other elliptic curve cryptography should move quickly, following [NSA's advisory](/news/nsa-immediate-actions-pqc/) and guidance from NIST and CISA.
+
+The target is NIST's post-quantum standards. Where an interim step is needed, industry should use algorithms that remain approved in NIST's revised algorithm guidelines. Owners of national security systems should move to CNSA 2.0, or to CNSA 1.0 until CNSA 2.0 is possible in their environment. The agencies say to put high-value assets first, and to weigh long-lived sensitive data, keys behind trust infrastructure and sign-in, exposure to attack (internet-facing or internal) and the time a change takes.
+
+The statement does not mention RSA or symmetric algorithms such as AES. It lists P-384 and P-521 as exceptions, but they are not post-quantum.
+
+Our checks now rate keys, certificates and classic key exchange on the listed curves High, with this statement as the source. That includes P-256, Ed25519 and X25519, the Curve25519 key exchange most browsers and servers use when post-quantum key exchange is not available. High here does not mean broken: the agencies did not say these curves are broken, and no public attack breaks them today. Hybrid post-quantum key exchange such as X25519MLKEM768 is rated by its post-quantum part. P-384, P-521 and RSA of at least 2048 bits stay Moderate.
+
+<Check title="Check your SSH keys" service="github">
+
+1. Our GitHub and GitLab checks show the type of each public SSH and GPG key on an account. To check the keys on your own computer, run this command.
+
+   <Terminal command={'for k in ~/.ssh/*.pub; do ssh-keygen -lf "$k"; done'} />
+
+2. The last word on each line is the key type. Keys marked `(ED25519)`, `(ECDSA)` with `256` at the start, or `(DSA)` are on the agencies' list. Replace `(DSA)` keys now. If you need a replacement before a post-quantum type is available, this creates an ECDSA P-384 key, which is not on the list but is not post-quantum either:
+
+   <Terminal command="ssh-keygen -t ecdsa -b 384" />
+
+<Limits>
+
+As of November 2026, GitHub and GitLab.com accept no post-quantum SSH key type, so you cannot replace Ed25519 or P-256 keys with a post-quantum key there today. The command shows only the keys in `~/.ssh`. Our domain, website, SSH server and email checks show where P-256 and Ed25519 are used in DNSSEC, TLS certificates, SSH host keys and PGP keys.
+
+</Limits>
+
+</Check>

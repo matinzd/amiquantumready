@@ -4,12 +4,15 @@
 // registry (checked 2026-11-30): algorithms marked "MUST NOT" for signing are
 // rated High. RSA below 2048 bits is High because NIST no longer approves it
 // for signature generation (CAVP validation notes, SP 800-131A).
+// ECDSA P-256 (13), Ed25519 (15) and Ed448 (16) are High: the U.S. government
+// named these curves for accelerated replacement (see ./usg.ts).
 
 import type { Finding, Severity } from "./assess";
+import { USG_DETAIL, USG_SUMMARY } from "./usg";
 
 type Kind = "rsa" | "dsa" | "ecdsa" | "eddsa" | "gost" | "sm2" | "pq";
 
-export const ALGORITHMS: Record<number, { name: string; kind: Kind; mustNotSign?: boolean }> = {
+export const ALGORITHMS: Record<number, { name: string; kind: Kind; mustNotSign?: boolean; usg?: true }> = {
   1: { name: "RSA/MD5", kind: "rsa", mustNotSign: true },
   3: { name: "DSA/SHA-1", kind: "dsa", mustNotSign: true },
   5: { name: "RSA/SHA-1", kind: "rsa", mustNotSign: true },
@@ -18,10 +21,10 @@ export const ALGORITHMS: Record<number, { name: string; kind: Kind; mustNotSign?
   8: { name: "RSA/SHA-256", kind: "rsa" },
   10: { name: "RSA/SHA-512", kind: "rsa" },
   12: { name: "GOST R 34.10-2001", kind: "gost", mustNotSign: true },
-  13: { name: "ECDSA P-256/SHA-256", kind: "ecdsa" },
+  13: { name: "ECDSA P-256/SHA-256", kind: "ecdsa", usg: true },
   14: { name: "ECDSA P-384/SHA-384", kind: "ecdsa" },
-  15: { name: "Ed25519", kind: "eddsa" },
-  16: { name: "Ed448", kind: "eddsa" },
+  15: { name: "Ed25519", kind: "eddsa", usg: true },
+  16: { name: "Ed448", kind: "eddsa", usg: true },
   17: { name: "SM2/SM3", kind: "sm2" },
   18: { name: "ML-DSA-44", kind: "pq" },
   23: { name: "GOST R 34.10-2012", kind: "gost" },
@@ -76,6 +79,7 @@ export function assessDnskey(k: Dnskey): { severity: Severity; summary: string }
   if (alg.mustNotSign) return { severity: "high", summary: "Deprecated: IANA says this algorithm must not be used for signing." };
   if (alg.kind === "rsa" && (k.bits ?? 0) < 2048)
     return { severity: "high", summary: "RSA below 2048 bits is deprecated: NIST no longer approves it for new signatures." };
+  if (alg.usg) return { severity: "high", summary: USG_SUMMARY };
   if (alg.kind === "pq") return { severity: "info", summary: "Post-quantum, but experimental: IANA lists it from an informational draft." };
   return { severity: "moderate", summary: "Not broken today. A large future quantum computer could forge signatures made with this key." };
 }
@@ -131,7 +135,7 @@ export function buildDomainReport(f: DomainFacts): DomainReport {
         count: 0,
       });
       recommendations.push(
-        "Consider enabling DNSSEC with your DNS provider. IANA lists ECDSA P-256 (algorithm 13) as a recommended algorithm.",
+        "Consider enabling DNSSEC with your DNS provider. Choose RSA/SHA-256 (algorithm 8) with keys of at least 2048 bits, or ECDSA P-384 (algorithm 14): neither is on the U.S. government's accelerated list, though neither is post-quantum.",
       );
     }
     return { overall: "info", findings, recommendations };
@@ -150,6 +154,7 @@ export function buildDomainReport(f: DomainFacts): DomainReport {
   const deprecated = count((k) => !!ALGORITHMS[k.algorithm]?.mustNotSign);
   const shortRsa = count((k) => ALGORITHMS[k.algorithm]?.kind === "rsa" && !ALGORITHMS[k.algorithm]?.mustNotSign && (k.bits ?? 0) < 2048);
   const classical = count((k) => !!ALGORITHMS[k.algorithm] && ALGORITHMS[k.algorithm].kind !== "pq");
+  const usg = count((k) => !!ALGORITHMS[k.algorithm]?.usg);
   const pq = count((k) => ALGORITHMS[k.algorithm]?.kind === "pq");
   const unknown = count((k) => !ALGORITHMS[k.algorithm]);
 
@@ -170,9 +175,18 @@ export function buildDomainReport(f: DomainFacts): DomainReport {
       count: shortRsa,
     });
   }
-  if (deprecated + shortRsa > 0) {
+  if (usg > 0) {
+    findings.push({
+      severity: "high",
+      title: "DNSSEC keys the U.S. government says to replace quickly",
+      detail: `These keys use ECDSA P-256 (algorithm 13), Ed25519 (algorithm 15) or Ed448 (algorithm 16). ${USG_DETAIL}`,
+      count: usg,
+      usg: true,
+    });
+  }
+  if (deprecated + shortRsa + usg > 0) {
     recommendations.push(
-      "Ask your DNS provider to move to ECDSA P-256 (algorithm 13), which IANA lists as recommended, or to RSA keys of at least 2048 bits.",
+      "Ask your DNS provider to move to RSA/SHA-256 (algorithm 8) with keys of at least 2048 bits, or to ECDSA P-384 (algorithm 14). Neither is post-quantum, but neither is on the U.S. government's accelerated list. An algorithm rollover takes planning, so start early.",
     );
   }
 

@@ -19,14 +19,18 @@ test("a post-quantum site with an ECDSA chain", async ({ page }) => {
   const requests = await mockEndpoint(page, "/api/tls/", { body: { result: TLS_CLOUDFLARE } });
   await page.goto("/check/websites/#q=cloudflare.com");
 
-  await expect(overall(page)).toHaveText("Overall: Moderate");
+  await expect(overall(page)).toHaveText("Overall: High");
   await expect(report(page).getByRole("heading", { level: 2, name: "Uses post-quantum key exchange" })).toBeVisible();
   await expect(stat(page, "Key exchange")).toHaveText("X25519MLKEM768");
   await expect(stat(page, "TLS version")).toHaveText("TLS 1.3");
   await expect(stat(page, "Cipher suite")).toHaveText("TLS_AES_256_GCM_SHA384");
 
   const findings = report(page).locator("section", { has: page.getByRole("heading", { name: "Findings" }) }).locator("article h3");
-  await expect(findings).toHaveText(["Certificates a future quantum computer could forge", "Post-quantum key exchange"]);
+  await expect(findings).toHaveText([
+    "Certificate keys the U.S. government says to replace quickly",
+    "Certificates a future quantum computer could forge",
+    "Post-quantum key exchange",
+  ]);
   // Root first, from the trust store; the server certificate last.
   const items = chain(page);
   await expect(items).toHaveCount(3);
@@ -53,9 +57,10 @@ test("a classical site with an RSA 2048 chain", async ({ page }) => {
   await mockEndpoint(page, "/api/tls/", { body: { result: TLS_AMAZON } });
   await page.goto("/check/websites/#q=amazon.com");
 
-  await expect(overall(page)).toHaveText("Overall: Moderate");
+  await expect(overall(page)).toHaveText("Overall: High");
   await expect(report(page).getByRole("heading", { level: 2, name: "No post-quantum key exchange" })).toBeVisible();
   await expect(stat(page, "Key exchange")).toHaveText("X25519");
+  await expect(report(page).locator("article").filter({ hasText: "No post-quantum key exchange" })).toContainText("accelerated list");
   await expect(report(page).locator("article").filter({ hasText: "No post-quantum key exchange" })).toContainText("harvest now, decrypt later");
   const items = chain(page);
   await expect(items).toHaveCount(3);
@@ -113,8 +118,9 @@ test("shows that Chrome plans to distrust a chain with a P-256 CA key (cloudflar
   await expect(items.nth(1)).toContainText("P-256 CA key: Chrome distrust from March 15, 2027");
   await expect(items.nth(0)).not.toContainText("P-256 CA key");
   await expect(items.nth(2)).not.toContainText("P-256 CA key");
-  // The quantum rating does not change.
-  await expect(overall(page)).toHaveText("Overall: Moderate");
+  // The P-256 keys are High because of the U.S. government statement, not because of Chrome.
+  await expect(overall(page)).toHaveText("Overall: High");
+  await expect(card).toContainText("the U.S. government named P-256 for accelerated replacement");
 });
 
 test("says Chrome's planned date has passed after March 15, 2027", async ({ page }) => {

@@ -2,7 +2,7 @@
 // render the report. The page sets the host with data-platform on #account-check.
 // All API data is inserted with textContent, never as HTML.
 
-import { buildReport, assessKey, SEVERITY_LABEL, SEVERITY_ORDER, type Report, type Severity } from "../lib/assess";
+import { buildReport, assessKey, SEVERITY_LABEL, SEVERITY_ORDER, weakToday, type Report, type Severity } from "../lib/assess";
 import { scanGitHubUser } from "../lib/github";
 import { scanGitLabUser } from "../lib/gitlab";
 import { PLATFORMS, type Platform } from "../lib/platforms";
@@ -85,7 +85,7 @@ function renderReport(platform: Platform, scan: AccountScan, rows: KeyRow[], unr
       "div",
       "min-w-0 flex-1",
       el("p", "text-sm font-semibold tracking-wide text-white/80 uppercase", `Overall: ${SEVERITY_LABEL[sev]}`),
-      el("h2", "mt-1 text-2xl font-extrabold sm:text-3xl", noKeys ? "No public keys found" : HEADLINE[sev]),
+      el("h2", "mt-1 text-2xl font-extrabold sm:text-3xl", noKeys ? "No public keys found" : sev === "high" && !weakToday([...report.findings, ...gpg.report.findings]) ? "Keys the U.S. government says to replace quickly" : HEADLINE[sev]),
       ratingNote(sev),
       el("p", "mt-1 truncate font-mono", `@${user.login}`, user.name ? ` · ${user.name}` : ""),
       profile,

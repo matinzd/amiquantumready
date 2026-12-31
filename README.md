@@ -26,7 +26,7 @@ Live site: https://amiquantumready.org
 
 | Rating | Meaning |
 | --- | --- |
-| High | Weak or deprecated today, with a cited source |
+| High | Weak or deprecated today, or named by the U.S. government for accelerated replacement (P-256, Ed25519 and other curves except P-384 and P-521), with a cited source |
 | Moderate | Not broken today; a large future quantum computer could break it |
 | Informational | Context, no action needed now |
 | No findings | Nothing to rate, or post-quantum |

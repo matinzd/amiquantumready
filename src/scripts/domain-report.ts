@@ -1,6 +1,6 @@
 // Runs the DNSSEC check for #q=<domain> and renders the report.
 
-import { SEVERITY_LABEL, type Severity } from "../lib/assess";
+import { SEVERITY_LABEL, weakToday, type Severity } from "../lib/assess";
 import { lookupDomain, normalizeDomain } from "../lib/dns";
 import { algorithmLabel, assessDnskey, buildDomainReport, keyLabel, type DomainReport } from "../lib/dnssec";
 import { ScanError } from "../lib/scan";
@@ -26,7 +26,7 @@ function websiteLink(host: string): HTMLElement {
 function render(f: Facts, report: DomainReport): HTMLElement {
   const sev = report.overall;
   const status = f.keys.length === 0 ? (f.validationError ? "Failing" : "Not enabled") : f.validationError ? "Failing" : f.validated ? "Enabled" : "Not in effect";
-  const headline = f.keys.length === 0 && !f.validationError ? "DNSSEC is not enabled" : HEADLINE[sev];
+  const headline = f.keys.length === 0 && !f.validationError ? "DNSSEC is not enabled" : sev === "high" && !weakToday(report.findings) ? "DNSSEC keys the U.S. government says to replace quickly" : HEADLINE[sev];
 
   const banner = el(
     "div",

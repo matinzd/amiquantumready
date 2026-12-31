@@ -1,13 +1,15 @@
 // Turns parsed keys into findings. Pure functions, no I/O.
 //
 // Severity model:
-//   high      Weak or deprecated today (DSA, RSA below 2048 bits). Source for
-//             RSA: NIST no longer approves 1024- and 1536-bit RSA for signature
-//             generation (csrc.nist.gov CAVP validation notes, SP 800-131A).
+//   high      Weak or deprecated today (DSA, RSA below 2048 bits), or named for
+//             accelerated replacement by the U.S. government (ECDSA P-256 and
+//             Ed25519 keys, see ./usg.ts). Source for RSA: NIST no longer
+//             approves 1024- and 1536-bit RSA for signature generation
+//             (csrc.nist.gov CAVP validation notes, SP 800-131A).
 //   moderate  Not broken today, but a large future quantum computer running
-//             Shor's algorithm could recover the private key. This covers every
-//             RSA, ECDSA and Ed25519 key, because no code host accepts a
-//             post-quantum SSH key type yet.
+//             Shor's algorithm could recover the private key. This covers RSA
+//             2048+ and ECDSA P-384 and P-521 keys, because no code host
+//             accepts a post-quantum SSH key type yet.
 //
 // Platform-specific facts (minimum RSA size, key exchange) come from
 // ./platforms.ts, so the report only states what was checked for that host.
@@ -16,6 +18,7 @@
 
 import type { Platform } from "./platforms";
 import type { ParsedKey } from "./ssh/parse";
+import { USG_DETAIL, USG_SUMMARY, isUsgCurve } from "./usg";
 
 export type Severity = "high" | "moderate" | "info" | "none";
 
@@ -40,7 +43,12 @@ export interface Finding {
   detail: string;
   /** Number of keys this finding applies to (0 for general notes). */
   count: number;
+  /** High only because the U.S. government named the algorithm for accelerated replacement (./usg.ts), not because it is weak today. */
+  usg?: true;
 }
+
+/** True when a High finding is weak or deprecated today, not only on the U.S. government's accelerated list. */
+export const weakToday = (findings: Finding[]) => findings.some((f) => f.severity === "high" && !f.usg);
 
 export interface Report {
   overall: Severity;
@@ -66,6 +74,9 @@ export function algorithmName(key: ParsedKey): string {
   }
 }
 
+/** ECDSA P-256 and Ed25519 keys, including security keys: named for accelerated replacement (./usg.ts). */
+export const isUsgKey = (key: ParsedKey) => key.family === "ed25519" || (key.family === "ecdsa" && isUsgCurve(key.curve));
+
 export function assessKey(key: ParsedKey, platform: Platform): KeyAssessment {
   const algorithm = algorithmName(key);
   const bits = key.bits ?? 0;
@@ -76,6 +87,7 @@ export function assessKey(key: ParsedKey, platform: Platform): KeyAssessment {
   if (key.family === "rsa" && bits < 2048) {
     return { severity: "high", algorithm, summary: "RSA below 2048 bits is deprecated: NIST no longer approves it for new signatures." };
   }
+  if (isUsgKey(key)) return { severity: "high", algorithm, summary: USG_SUMMARY };
   const min = platform.rsaMinimum?.bits;
   if (key.family === "rsa" && min && bits < min) {
     return {
@@ -118,6 +130,7 @@ export function buildReport(
   const weakRsa = count((a) => a.key.family === "rsa" && bits(a.key) < 2048);
   const min = platform.rsaMinimum?.bits ?? 0;
   const midRsa = count((a) => a.key.family === "rsa" && bits(a.key) >= 2048 && bits(a.key) < min);
+  const usg = count((a) => isUsgKey(a.key));
   const quantum = count((a) => a.key.family !== "unknown");
   const unknown = count((a) => a.key.family === "unknown");
   const hardware = count((a) => a.key.hardwareBacked);
@@ -174,9 +187,18 @@ export function buildReport(
       count: weakRsa,
     });
   }
-  if (dsa + weakRsa > 0) {
+  if (usg > 0) {
+    findings.push({
+      severity: "high",
+      title: "Keys the U.S. government says to replace quickly",
+      detail: `These are ECDSA P-256 or Ed25519 keys. ${USG_DETAIL} ${name} accepts no post-quantum SSH key type yet, so the nearest replacement is a key that is not on that list, such as ECDSA P-384. It is still quantum-vulnerable.`,
+      count: usg,
+      usg: true,
+    });
+  }
+  if (dsa + weakRsa + usg > 0) {
     recommendations.push(
-      `Replace the High-severity keys now. Generate a new key with \`ssh-keygen -t ed25519\`, add it to ${name}, then delete the old key.`,
+      `Replace the High-severity keys. Generate a new key with \`ssh-keygen -t ecdsa -b 384\` (ECDSA P-384), add it to ${name}, then delete the old key. P-384 is not post-quantum, but it is not on the U.S. government's accelerated list.`,
     );
   }
 
@@ -197,7 +219,7 @@ export function buildReport(
       count: midRsa,
     });
     recommendations.push(
-      `Plan to replace RSA keys below ${minBits} bits. Ed25519 is a good choice: it is short, fast and strong against classical attacks (it is not quantum-safe).`,
+      `Plan to replace RSA keys below ${minBits} bits, with an RSA key of at least ${minBits} bits or an ECDSA P-384 key. Neither is post-quantum.`,
     );
   }
 
@@ -217,7 +239,7 @@ export function buildReport(
       severity: "info",
       title: "Hardware security keys in use",
       detail:
-        "These keys live on a FIDO security key, which protects the private key from theft. This is good practice, but the algorithm is still quantum-vulnerable.",
+        "These keys live on a FIDO security key, which protects the private key from theft. This is good practice, but the algorithm is still quantum-vulnerable. OpenSSH security keys only use ECDSA P-256 or Ed25519, both on the U.S. government's accelerated list, so there is no other security key type to move to yet.",
       count: hardware,
     });
   }
